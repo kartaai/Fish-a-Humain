@@ -1,0 +1,334 @@
+-- Fish a Human! P1 · serveur : monde, PNJ, peche, tension, capture, installation.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Config"))
+local B, Z = Config.Beach, Config.Zone
+
+local remotes = Instance.new("Folder")
+remotes.Name = "FAHRemotes"
+remotes.Parent = ReplicatedStorage
+local function newRemote(name)
+	local r = Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = remotes
+	return r
+end
+local CastRemote, HoldRemote, BaitRemote = newRemote("Cast"), newRemote("Hold"), newRemote("Bait")
+local StateRemote, MsgRemote = newRemote("State"), newRemote("Msg")
+
+-- Monde (cree a l'execution, la place Studio reste intacte)
+local world = Instance.new("Folder")
+world.Name = "FAH_World"
+world.Parent = workspace
+local function block(name, size, pos, color, transparency, collide, parent, shape)
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.Size, p.Position, p.Color = name, true, size, pos, color
+	p.Transparency = transparency or 0
+	p.CanCollide = collide ~= false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	if shape then p.Shape = shape end
+	p.Parent = parent or world
+	return p
+end
+block("Sand", Vector3.new(80, 10, 120), Vector3.new(40, 5, 0), Color3.fromRGB(240, 215, 150))
+block("Water", Vector3.new(80, 10, 120), Vector3.new(-40, 5, 0), Color3.fromRGB(40, 190, 200), 0.55, false)
+
+local function msg(player, text)
+	MsgRemote:FireClient(player, text)
+end
+
+-- PNJ
+local npcs = {}
+local function randomBeachPoint()
+	return Vector3.new(math.random(B.MinX + 2, B.MaxX - 2), B.Top, math.random(-B.HalfZ + 3, B.HalfZ - 3))
+end
+local function countAlive(job)
+	local n = 0
+	for _, npc in ipairs(npcs) do
+		if npc.alive and npc.job == job then n += 1 end
+	end
+	return n
+end
+local function makeNpc(job)
+	local def = Config.Jobs[job]
+	local desc = Instance.new("HumanoidDescription")
+	desc.HeadColor = Color3.fromRGB(245, 205, 160)
+	for _, k in ipairs({ "TorsoColor", "LeftArmColor", "RightArmColor", "LeftLegColor", "RightLegColor" }) do
+		desc[k] = def.Color
+	end
+	local model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R6)
+	model.Name = def.Label
+	local root, humanoid, head = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid"), model:WaitForChild("Head")
+	humanoid.WalkSpeed = 8
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	local hat = Instance.new("Part")
+	hat.Size, hat.Color, hat.CanCollide, hat.Massless = Vector3.new(2.4, 0.5, 2.4), def.Hat, false, true
+	hat.CFrame = head.CFrame * CFrame.new(0, 0.9, 0)
+	hat.Parent = model
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1, weld.Parent = head, hat, hat
+	local tag = Instance.new("BillboardGui")
+	tag.Size, tag.StudsOffset, tag.AlwaysOnTop, tag.Adornee = UDim2.fromOffset(120, 26), Vector3.new(0, 3, 0), true, head
+	local label = Instance.new("TextLabel")
+	label.Size, label.BackgroundTransparency, label.TextScaled = UDim2.fromScale(1, 1), 1, true
+	label.Text, label.TextColor3, label.Font = def.Label, Color3.new(1, 1, 1), Enum.Font.FredokaOne
+	label.Parent = tag
+	tag.Parent = head
+	model.Parent = world
+	model:PivotTo(CFrame.new(randomBeachPoint() + Vector3.new(0, 4, 0)))
+	local npc = { model = model, humanoid = humanoid, root = root, job = job, alive = true, reservedBy = nil }
+	table.insert(npcs, npc)
+	task.spawn(function()
+		while npc.alive and model.Parent do
+			if not npc.reservedBy then humanoid:MoveTo(randomBeachPoint()) end
+			task.wait(math.random(30, 60) / 10)
+		end
+	end)
+	return npc
+end
+for job in pairs(Config.Jobs) do
+	for _ = 1, Config.NpcPerJob do task.spawn(makeNpc, job) end
+end
+
+-- Sessions
+local sessions, claimedDomes = {}, {}
+local function buildDome(session)
+	for i, pos in ipairs(Config.Domes) do
+		if not claimedDomes[i] then
+			claimedDomes[i] = true
+			session.domeIndex, session.domePos = i, pos
+			local f = Instance.new("Folder")
+			f.Name = "Dome_" .. i
+			f.Parent = world
+			session.domeFolder = f
+			block("Glass", Vector3.new(34, 34, 34), pos + Vector3.new(0, 8, 0), Color3.fromRGB(190, 235, 255), 0.75, false, f, Enum.PartType.Ball)
+			block("Ground", Vector3.new(30, 0.4, 30), pos + Vector3.new(0, 0.2, 0), Color3.fromRGB(120, 190, 100), 0, true, f)
+			return true
+		end
+	end
+	return false
+end
+
+local function cleanAttempt(a)
+	if a.bait then a.bait:Destroy() end
+	if a.beam then a.beam:Destroy() end
+end
+local function release(player, session, a, text)
+	if a.done then return end
+	a.done = true
+	a.npc.reservedBy = nil
+	a.npc.humanoid.WalkSpeed = 8
+	cleanAttempt(a)
+	if session.attempt == a then session.attempt = nil end
+	StateRemote:FireClient(player, { phase = "idle" })
+	if text then msg(player, text) end
+end
+
+local function buildRestaurant(player, session)
+	if session.restaurant then return end
+	session.restaurant = true
+	local c = session.domePos
+	local b = block("Restaurant", Vector3.new(10, 6, 8), c + Vector3.new(0, 3.4, 0), Color3.fromRGB(235, 90, 70), 0, true, session.domeFolder)
+	block("RestaurantRoof", Vector3.new(11, 1, 9), c + Vector3.new(0, 6.9, 0), Color3.fromRGB(250, 220, 90), 0, true, session.domeFolder)
+	local sign = Instance.new("BillboardGui")
+	sign.Size, sign.StudsOffset, sign.AlwaysOnTop, sign.Adornee = UDim2.fromOffset(200, 40), Vector3.new(0, 5, 0), true, b
+	local l = Instance.new("TextLabel")
+	l.Size, l.BackgroundTransparency, l.TextScaled, l.Text = UDim2.fromScale(1, 1), 1, true, "RESTAURANT"
+	l.TextColor3, l.Font = Color3.new(1, 1, 1), Enum.Font.FredokaOne
+	l.Parent = sign
+	sign.Parent = b
+	msg(player, "Restaurant ouvert ! L'agriculteur et le cuisinier cooperent. Fin de la demo P1.")
+end
+
+local function install(player, session, npc)
+	local slotIndex
+	for i = 1, #Config.Slots do
+		if not session.slots[i] then slotIndex = i break end
+	end
+	if not slotIndex or not session.domePos then
+		session.stash[npc.job] = (session.stash[npc.job] or 0) + 1
+		npc.model:Destroy()
+		msg(player, "Terrarium plein ou absent : la prise est gardee en reserve.")
+		return
+	end
+	session.slots[slotIndex] = npc.job
+	local target = session.domePos + Config.Slots[slotIndex]
+	local bubble = block("Bubble", Vector3.new(7, 7, 7), npc.root.Position, Color3.fromRGB(200, 240, 255), 0.5, false, world, Enum.PartType.Ball)
+	for _, d in ipairs(npc.model:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = true end
+	end
+	local from, to = npc.root.Position, target + Vector3.new(0, 4, 5)
+	for i = 1, 30 do
+		local p = from:Lerp(to, i / 30) + Vector3.new(0, math.sin(i / 30 * math.pi) * 6, 0)
+		npc.model:PivotTo(CFrame.new(p))
+		bubble.Position = p
+		task.wait(0.05)
+	end
+	bubble:Destroy()
+	block("House", Vector3.new(8, 5, 8), target + Vector3.new(0, 2.9, 0), Color3.fromRGB(235, 200, 150), 0, true, session.domeFolder)
+	block("HouseRoof", Vector3.new(9, 1, 9), target + Vector3.new(0, 5.9, 0), Color3.fromRGB(190, 70, 60), 0, true, session.domeFolder)
+	npc.model.Parent = session.domeFolder
+	npc.model:PivotTo(CFrame.new(target + Vector3.new(0, 3.2, 5.5)))
+	session.installed[npc.job] = true
+	msg(player, Config.Jobs[npc.job].Label .. " installe sous la cloche !")
+	if session.installed.Farmer and session.installed.Cook then buildRestaurant(player, session) end
+end
+
+local function capture(player, session, a)
+	if a.done then return end
+	a.done = true
+	local npc = a.npc
+	npc.alive, npc.reservedBy = false, nil
+	cleanAttempt(a)
+	if session.attempt == a then session.attempt = nil end
+	session.captures += 1
+	StateRemote:FireClient(player, { phase = "idle" })
+	msg(player, "Capture ! " .. Config.Jobs[npc.job].Label .. " dans une bulle d'air.")
+	task.spawn(function()
+		install(player, session, npc)
+	end)
+	task.delay(5, function()
+		if countAlive(npc.job) < Config.NpcPerJob then makeNpc(npc.job) end
+	end)
+end
+
+local function runAttempt(player, session, a)
+	local npc = a.npc
+	local t0 = os.clock()
+	while not a.done do
+		if not npc.alive or not npc.model.Parent or not player.Parent then return release(player, session, a) end
+		local d = ((npc.root.Position - a.bait.Position) * Vector3.new(1, 0, 1)).Magnitude
+		if d < 4 then break end
+		if os.clock() - t0 > 14 then return release(player, session, a, "Il a perdu l'interet. Reessaie, l'appat est gratuit !") end
+		npc.humanoid:MoveTo(a.bait.Position)
+		task.wait(0.25)
+	end
+	if a.done then return end
+	a.phase = "hooked"
+	npc.humanoid.WalkSpeed = 0
+	msg(player, "Il a mordu ! Maintiens TIRER pour remonter, relache pour detendre. Reste dans la zone verte.")
+	local assisted = session.captures == 0
+	local tension, progress, over, slack, acc = 0.3, 0, 0, 0, 0
+	local last = os.clock()
+	while not a.done do
+		local now = os.clock()
+		local dt = now - last
+		last = now
+		if not npc.alive or not player.Parent then return release(player, session, a) end
+		if session.holding then tension = math.min(1, tension + 0.55 * dt) else tension = math.max(0, tension - 0.45 * dt) end
+		if tension >= Z.Min and tension <= Z.Max then progress += (assisted and 0.2 or 0.12) * dt else progress = math.max(0, progress - 0.03 * dt) end
+		over = tension > 0.9 and over + dt or math.max(0, over - dt)
+		slack = tension < 0.1 and slack + dt or math.max(0, slack - dt)
+		if not assisted then
+			if over > 1.5 then return release(player, session, a, "La ligne a casse ! Relache avant la zone rouge.") end
+			if slack > 3 then return release(player, session, a, "Il s'est echappe : ligne trop lache. Maintiens TIRER.") end
+		end
+		acc += dt
+		if acc >= 0.1 then
+			acc = 0
+			StateRemote:FireClient(player, { phase = "tension", tension = tension, progress = progress, warn = tension > 0.85 })
+		end
+		if progress >= 1 then return capture(player, session, a) end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+BaitRemote.OnServerEvent:Connect(function(player, name)
+	local s = sessions[player]
+	if s and typeof(name) == "string" and Config.Baits[name] then s.bait = name end
+end)
+HoldRemote.OnServerEvent:Connect(function(player, held)
+	local s = sessions[player]
+	if s then s.holding = held == true end
+end)
+CastRemote.OnServerEvent:Connect(function(player, pos)
+	local s = sessions[player]
+	if not s or typeof(pos) ~= "Vector3" or pos ~= pos then return end
+	local now = os.clock()
+	if now - s.lastCast < 0.25 then return end
+	s.lastCast = now
+	if pos.X < B.MinX or pos.X > B.MaxX or math.abs(pos.Z) > B.HalfZ then
+		return msg(player, "Hors zone : vise la plage (aucun cout).")
+	end
+	local target = Vector3.new(pos.X, B.Top + 0.8, pos.Z)
+	local cur = s.attempt
+	if cur then
+		if cur.phase == "approach" then cur.bait.Position = target else msg(player, "Ligne en cours : concentre-toi sur la tension.") end
+		return
+	end
+	local best, bestD
+	for _, npc in ipairs(npcs) do
+		if npc.alive and not npc.reservedBy and Config.Jobs[npc.job].Bait == s.bait then
+			local d = ((npc.root.Position - target) * Vector3.new(1, 0, 1)).Magnitude
+			if d <= Config.NoticeRange and (not bestD or d < bestD) then best, bestD = npc, d end
+		end
+	end
+	if not best then
+		return msg(player, "Personne n'est attire par cet appat ici. Change d'appat ou rapproche-le d'un passant.")
+	end
+	best.reservedBy = player
+	local bait = block("Bait", Vector3.new(1.6, 1.6, 1.6), target, Config.Baits[s.bait].Color, 0, false, world, Enum.PartType.Ball)
+	local a = { id = HttpService:GenerateGUID(false), npc = best, bait = bait, phase = "approach", done = false }
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local anchor = root and root:FindFirstChild("LineAnchor")
+	if anchor then
+		local att = Instance.new("Attachment")
+		att.Parent = bait
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1 = anchor, att, 0.15, 0.15
+		beam.Color = ColorSequence.new(Color3.fromRGB(150, 110, 60))
+		beam.Parent = bait
+		a.beam = beam
+	end
+	s.attempt = a
+	msg(player, "Appat lance. Tu peux le deplacer en touchant ailleurs.")
+	task.spawn(runAttempt, player, s, a)
+end)
+
+local function setupCharacter(player, char)
+	local root = char:WaitForChild("HumanoidRootPart")
+	local humanoid = char:WaitForChild("Humanoid")
+	humanoid.UseJumpPower, humanoid.JumpPower = true, 0
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") then d.Transparency = 1 elseif d:IsA("Accessory") or d:IsA("Decal") then d:Destroy() end
+	end
+	local body = Instance.new("Part")
+	body.Name, body.Shape, body.Size, body.Color = "FishBody", Enum.PartType.Ball, Vector3.new(3, 2.4, 2), Color3.fromRGB(255, 130, 30)
+	body.CanCollide, body.Massless = false, true
+	body.CFrame = root.CFrame
+	local tail = Instance.new("WedgePart")
+	tail.Size, tail.Color, tail.CanCollide, tail.Massless = Vector3.new(0.4, 1.8, 1.8), Color3.fromRGB(255, 190, 40), false, true
+	tail.CFrame = root.CFrame * CFrame.new(-1.8, 0, 0)
+	for _, p in ipairs({ body, tail }) do
+		p.Parent = char
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1, w.Parent = root, p, p
+	end
+	local att = Instance.new("Attachment")
+	att.Name, att.Position, att.Parent = "LineAnchor", Vector3.new(1.5, 0.5, 0), root
+	char:PivotTo(CFrame.new(-22, 3, 0))
+end
+
+local function onPlayerAdded(player)
+	local s = { bait = "Pizza", holding = false, captures = 0, lastCast = 0, installed = {}, slots = {}, stash = {}, restaurant = false }
+	sessions[player] = s
+	local hasDome = buildDome(s)
+	player.CharacterAdded:Connect(function(char) setupCharacter(player, char) end)
+	if player.Character then task.spawn(setupCharacter, player, player.Character) end
+	task.delay(2, function()
+		msg(player, hasDome and "Tu es un poisson ! Choisis un appat (Pizza pour l'agriculteur, Poele pour le cuisinier), puis touche la plage pres de lui."
+			or "Plus de cloche libre sur ce serveur : tes prises iront en reserve.")
+	end)
+end
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
+Players.PlayerRemoving:Connect(function(player)
+	local s = sessions[player]
+	if not s then return end
+	if s.attempt then release(player, s, s.attempt) end
+	if s.domeIndex then claimedDomes[s.domeIndex] = nil end
+	if s.domeFolder then s.domeFolder:Destroy() end
+	sessions[player] = nil
+end)
