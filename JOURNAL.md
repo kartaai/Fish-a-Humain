@@ -1,0 +1,10 @@
+# Historique court
+
+## 2026-12-20 · D001 · P0
+L’équipe souhaite d’abord installer l’infrastructure et organiser les informations pour Claude Code. La réalisation du jeu attend une prochaine demande. Le premier prompt de prototypage est remplacé pour cette session.
+
+## 2026-12-20 · D002 · V01
+La direction retenue associe pêche inversée stratégique et civilisation sous-marine autonome. Les chiffres, recettes et phases proposés restent ajustables.
+
+## Format des prochaines entrées
+AAAA-MM-JJ · Dnnn · repère · décision ou observation · raison · preuve ou chemin. Dater l’observation réelle le jour du contrôle. Si une décision change, citer celle qu’elle remplace. Pour dater le code, préférer git log -1 -- chemin ou git log -S 'symbole' -- chemin. Distinguer première idée, premier commit et premier test réussi.
