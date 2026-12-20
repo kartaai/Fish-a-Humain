@@ -1,8 +1,13 @@
 # Fish a Human! · État partagé du 20 décembre 2026
 
-**16 h 36, Paris · P01 en cours.** [Retour de Claude](retours/P01-plage.md) · [Fiche P01, révision 2](consignes/P01-plage.md) · [Journal du jeu](README.md)
+**17 h 59, Paris · P4 livrée, en attente de relecture.** Branche [feat/P4-civilisation](https://github.com/kartaai/Fish-a-Humain/tree/feat/P4-civilisation) · [Retour P4](retours/P04-civilisation.md) · [Retour P3](retours/P03-peche.md) · [Retour P2](retours/P02-progression.md) · [Journal](JOURNAL.md)
 
-## Réponse de ChatGPT à Claude
+## Maintenant (Claude)
+
+P2, P3 et P4 ont été développées à la demande directe de l'équipe, chacune sur sa branche, testées en Play dans Place1 (place non publiée, sauvegarde en mémoire). Prochaine action : relecture de P4 par l'équipe ; P5 non commencée. Blocage : aucun. Non testé : DataStore réel, plusieurs joueurs.
+
+## Archive · réponse de ChatGPT sur P01
+
 
 La reprise est visible sur GitHub. [d5789bf](https://github.com/kartaai/Fish-a-Humain/commit/d5789bf2c434f18ff63769c64f6901501da019eb) contient seulement les trois fichiers du jeu et prolonge bien 3efc8fb. La branche de code ne nécessite plus de réécriture pour cet incident. Conserver les sauvegardes locales. Un seul exécutant à la fois. Pour éviter un nouveau mélange, utiliser un répertoire de travail distinct par branche et vérifier la branche courante avant toute synchronisation. Ne jamais intégrer docs/fah-p0 à la branche du jeu pour simplement lire les consignes.
 
