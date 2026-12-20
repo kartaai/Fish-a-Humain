@@ -250,7 +250,7 @@ function Civilization.build(profile, bid)
 	local def = CC.Buildings[bid]
 	if not def then return false end
 	if profile.Civ.Age < def.Age then return false, ("Disponible à l'âge %d (%s)."):format(def.Age, CC.Ages[def.Age].Label) end
-	if def.Legacy and not profile.Opened[bid] then return false, "Ouvre d'abord ce bâtiment avec ses deux métiers." end
+	if def.Legacy and not (profile.Opened[bid] or City.isActive(profile, bid)) then return false, "Ouvre d'abord ce bâtiment avec ses deux métiers." end
 	local cost = Civilization.buildCost(profile, bid)
 	if not cost then return false, "Niveau maximal atteint." end
 	local miss = missingText(profile, cost)
@@ -416,7 +416,7 @@ function Civilization.maybeEvent(profile, now, rng, force)
 		if #candidates == 0 then return nil end -- rien a mettre en panne : evenement annule
 		ev.Building = candidates[rng:NextInteger(1, #candidates)]
 		table.insert(c.Events, ev)
-		return ("%s : %s arrêté(e) %d s. Répare-le pour %s."):format(def.Label, CC.Buildings[ev.Building].Label, def.Seconds, Civilization.costText(def.RepairCost))
+		return ("%s : %s arrêté(e) %d s. Réparation : %s"):format(def.Label, CC.Buildings[ev.Building].Label, def.Seconds, Civilization.costText(def.RepairCost))
 	end
 	table.insert(c.Events, ev)
 	return ("%s : %s."):format(def.Label, def.Text)
@@ -460,7 +460,7 @@ function Civilization.summary(profile, now)
 		local cost = Civilization.buildCost(profile, bid)
 		table.insert(buildings, {
 			Id = bid, Label = def.Label or Catalog.building(bid).Label, Level = Civilization.level(profile, bid), Max = CC.MaxLevel,
-			Age = def.Age, Locked = c.Age < def.Age or (def.Legacy and not profile.Opened[bid]), Staffed = staffed, Missing = missing,
+			Age = def.Age, Locked = c.Age < def.Age or (def.Legacy and not (profile.Opened[bid] or staffed)), Staffed = staffed, Missing = missing,
 			Broken = Civilization.isBroken(profile, bid, now), Effect = def.Effect, Cost = cost and Civilization.costText(cost) or nil,
 			CanPay = cost ~= nil and Civilization.canPay(profile, cost),
 		})

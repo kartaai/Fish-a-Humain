@@ -79,6 +79,7 @@ local function hex(c)
 end
 
 local render = {}
+local redraw -- declaree ici : les sous-onglets de la civilisation l'appellent
 local GREY = Color3.fromRGB(150, 150, 160)
 local function statLine(def)
 	local parts = {}
@@ -116,13 +117,14 @@ render["CIVILISATION"] = function(p)
 	if n then
 		r = row(52)
 		local techs = {}
-		for _, t in ipairs(n.Techs) do table.insert(techs, (t.Done and "✓ " or "✗ ") .. t.Label) end
+		for _, t in ipairs(n.Techs) do table.insert(techs, ("<font color='%s'>%s</font>"):format(t.Done and "#7CFF9A" or "#FF7A6E", t.Label)) end
 		local cost = {}
 		for _, k in ipairs({ "Coins", "Food", "Materials", "Energy", "Research" }) do
 			if n.Cost[k] then table.insert(cost, n.Cost[k] .. " " .. CC.Resources[k].Short) end
 		end
 		local ok = n.CostOk and n.TechsOk and n.Workers >= n.WorkersNeed
-		text(r, ("<b>Âge %d : %s</b> · habitants %d/%d · %s\n%s"):format(n.Age, n.Label, n.Workers, n.WorkersNeed, table.concat(techs, ", "), table.concat(cost, " · ")), 0, 0.72)
+		local wColor = n.Workers >= n.WorkersNeed and "#7CFF9A" or "#FF7A6E"
+		text(r, ("<b>Âge %d : %s</b> · <font color='%s'>habitants %d/%d</font> · %s\n%s"):format(n.Age, n.Label, wColor, n.Workers, n.WorkersNeed, table.concat(techs, ", "), table.concat(cost, " · ")), 0, 0.72)
 		button(r, "PASSER", 0.72, 0.28, ok and ACCENT or GREY, function() RequestRemote:FireServer("civAdvance") end)
 	end
 	-- Sous-onglets
@@ -342,7 +344,7 @@ function render.HUMANDEX(p)
 	end
 end
 
-local function redraw()
+function redraw()
 	local keep = list.CanvasPosition
 	clear()
 	order = 0
