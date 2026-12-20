@@ -259,7 +259,12 @@ close.Activated:Connect(function()
 end)
 
 StateRemote.OnClientEvent:Connect(function(s)
-	if s.phase == "profile" then
+	if (s.phase == "approach" or s.phase == "tension") and current then
+		-- un lancer commence : le panneau se ferme pour laisser voir la jauge
+		current = nil
+		for _, tb in pairs(tabButtons) do tb.BackgroundColor3 = LIGHT end
+		redraw()
+	elseif s.phase == "profile" then
 		profile = s
 		if current then redraw() end
 	elseif s.phase == "coins" and profile then

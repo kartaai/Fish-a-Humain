@@ -57,7 +57,7 @@ paintBaits()
 -- Appat special equipe (consommable) : rappel au-dessus des appats, toucher pour le retirer
 local RequestRemote = remotes:WaitForChild("Request")
 local specialLabel = make("TextButton", {
-	Name = "SpecialButton", Size = UDim2.fromOffset(194, 28), Position = UDim2.new(0, 14, 1, -160), Visible = false, TextScaled = true,
+	Name = "SpecialButton", Size = UDim2.fromOffset(194, 28), Position = UDim2.new(0, 14, 1, -170), Visible = false, TextScaled = true,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(255, 230, 90), TextColor3 = Color3.fromRGB(60, 40, 0),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, specialLabel)
