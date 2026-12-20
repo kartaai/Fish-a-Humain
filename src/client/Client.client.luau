@@ -91,7 +91,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		local params = RaycastParams.new()
 		params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { sand }
 		local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
-		if hit then CastRemote:FireServer(hit.Position) end
+		if hit then
+			-- Toucher le rebord ou le bout du sable vise le point de plage le plus proche (evite un « Hors zone » injuste)
+			local B = Config.Beach
+			local p = hit.Position
+			CastRemote:FireServer(Vector3.new(math.clamp(p.X, B.MinX + 0.5, B.MaxX - 0.5), B.Top, math.clamp(p.Z, -B.HalfZ + 0.5, B.HalfZ - 0.5)))
+		end
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
