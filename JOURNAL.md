@@ -17,3 +17,6 @@ Fiabilisation de P1 sur feat/P1-fiabilisation (ae47e12) : cadrage CameraRig, com
 
 ## 2026-12-20 · D005 · P2
 P2 construite sur feat/P2-progression (71f6cba) à la demande directe de l'équipe : fiches, mutations, 6 métiers, 3 bâtiments, 30 places, économie, cannes, décor, HumanDex, sauvegarde versionnée avec repli mémoire. Décor sous-marin abandonné (règle : aucun asset). DataStore réel et 8 joueurs non testés. Preuve : retours/P02-progression.md.
+
+## 2026-12-20 · D006 · P3
+P3 construite sur feat/P3-peche-avancee (a2d7790) à la demande directe de l'équipe : 7 cannes à 5 statistiques, appâts avec attraction et préférences, 4 consommables, comportements par personnalité, taille et mutation, mini-jeu (résistance, fatigue, accélérations annoncées, notes S à C), niveau de pêcheur, statistiques, missions, profil v2 avec migration. Traction plafonnée pour que toute prise reste possible avec la canne de départ. DataStore réel et 8 joueurs non testés. Preuve : retours/P03-peche.md.
