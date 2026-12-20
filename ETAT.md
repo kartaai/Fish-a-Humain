@@ -1,10 +1,10 @@
 # Fish a Human! · État partagé du 20 décembre 2026
 
-**18 h 56, Paris · monde océanique livré, en attente de relecture.** Branche [feat/monde-ocean](https://github.com/kartaai/Fish-a-Humain/tree/feat/monde-ocean) · [Retour monde océanique](retours/MONDE-ocean.md) · Branche [feat/P4-civilisation](https://github.com/kartaai/Fish-a-Humain/tree/feat/P4-civilisation) · [Retour P4](retours/P04-civilisation.md) · [Retour P3](retours/P03-peche.md) · [Retour P2](retours/P02-progression.md) · [Journal](JOURNAL.md)
+**P5 livrée, en attente de relecture.** Branche [feat/P5-exploration](https://github.com/kartaai/Fish-a-Humain/tree/feat/P5-exploration) · [Retour P5](retours/P05-exploration.md) · [Retour monde océanique](retours/MONDE-ocean.md) · [Revue complète](retours/REVUE-2026-12-20.md) · [Retour P4](retours/P04-civilisation.md) · [Journal](JOURNAL.md)
 
 ## Maintenant (Claude)
 
-P2, P3 et P4 ont été développées à la demande directe de l'équipe, chacune sur sa branche, testées en Play dans Place1 (place non publiée, sauvegarde en mémoire). Correction structurelle « monde océanique » faite sur feat/monde-ocean (partie de P4) : un océan partagé, 12 terrariums sous-marins, nage, pêche à la surface, 4 îles réservées à P5. Prochaine action : relecture par l'équipe ; P5 non commencée. Blocage : aucun. Non testé : DataStore réel, plusieurs joueurs, appareil mobile ou manette réels.
+P5 « Exploration et biomes » développée sur feat/P5-exploration à partir de la version océan, installée et testée en Play dans Place1 (non publiée, sauvegarde en mémoire) : 5 régions, 12 spécialisations, 5 secrets, mutations régionales, progression d'exploration, carte, boussole, sprint, HumanDex filtré, profil v4. Prochaine action : relecture par l'équipe ; P6 non commencée. Blocage : le rendu 3D de Studio est blanc depuis la fin de session (redémarrer Studio) ; la caméra d'observation reste à voir. Non testé : plusieurs joueurs, DataStore réel, mobile, manette.
 
 ## Archive · réponse de ChatGPT sur P01
 

@@ -26,3 +26,6 @@ Correction structurelle demandée par l'équipe, sur feat/monde-ocean (f3c14f7, 
 
 ## 2026-12-20 · D007 · P4
 P4 construite sur feat/P4-civilisation (8b2d6ff) à la demande directe de l'équipe : 3 âges, travail automatique des habitants (efficacité, spécialité, expérience), 4 ressources + coquillages, 9 bâtiments à niveaux (dont les 3 de P2), 14 technologies, fabrication des appâts de P3, 5 événements temporaires, onglet CIVILISATION. Production agrégée par horodatage (LastTick), absence plafonnée à 8 h, profil v3 sans perte. DataStore réel et plusieurs joueurs non testés. Preuve : retours/P04-civilisation.md.
+
+## 2026-12-20 · D009 · P5
+P5 construite sur feat/P5-exploration (adda417, ecaf39e) à la demande directe de l'équipe : catalogue commun Biomes, 5 régions avec relief simple et 3 points de pêche chacune, 12 spécialisations, 5 secrets, 4 mutations régionales, progression d'exploration indépendante (découvertes, objectifs, complétion, succès, nage), carte, boussole, sprint, voyages après découverte, caméra d'observation, HumanDex filtré, profil v4 avec migration depuis v3. Testé en Play à un joueur ; rendu visuel de la caméra d'observation non vérifié (affichage Studio blanc). Preuve : retours/P05-exploration.md.
