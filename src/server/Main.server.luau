@@ -17,6 +17,7 @@ local Civilization = require(services:WaitForChild("Civilization"))
 local CC = require(shared:WaitForChild("CivCatalog"))
 local Progression = require(services:WaitForChild("Progression"))
 local Exploration = require(services:WaitForChild("Exploration"))
+local FishModel = require(services:WaitForChild("FishModel"))
 local Biomes = require(shared:WaitForChild("Biomes"))
 local B, Z, E = Config.Beach, Config.Zone, Catalog.Economy
 
@@ -1004,20 +1005,24 @@ local function setupCharacter(player, char)
 	for _, d in ipairs(char:GetDescendants()) do
 		if d:IsA("BasePart") then d.Transparency = 1 elseif d:IsA("Accessory") or d:IsA("Decal") then d:Destroy() end
 	end
-	local body = Instance.new("Part")
-	body.Name, body.Shape, body.Size, body.Color = "FishBody", Enum.PartType.Ball, Vector3.new(3, 2.4, 2), Color3.fromRGB(255, 130, 30)
-	body.CanCollide, body.Massless = false, true
-	body.CFrame = root.CFrame
-	local tail = Instance.new("WedgePart")
-	tail.Size, tail.Color, tail.CanCollide, tail.Massless = Vector3.new(0.4, 1.8, 1.8), Color3.fromRGB(255, 190, 40), false, true
-	tail.CFrame = root.CFrame * CFrame.new(-1.8, 0, 0)
-	for _, p in ipairs({ body, tail }) do
-		p.Parent = char
-		local w = Instance.new("WeldConstraint")
-		w.Part0, w.Part1, w.Parent = root, p, p
+	-- Modele riggé PoissonBloc (ReplicatedStorage.FishAHuman.Assets.PoissonBloc) ; repli sur le poisson provisoire s'il manque
+	local fish = FishModel.attach(root, char)
+	if not fish then
+		local body = Instance.new("Part")
+		body.Name, body.Shape, body.Size, body.Color = "FishBody", Enum.PartType.Ball, Vector3.new(3, 2.4, 2), Color3.fromRGB(255, 130, 30)
+		body.CanCollide, body.Massless = false, true
+		body.CFrame = root.CFrame
+		local tail = Instance.new("WedgePart")
+		tail.Size, tail.Color, tail.CanCollide, tail.Massless = Vector3.new(0.4, 1.8, 1.8), Color3.fromRGB(255, 190, 40), false, true
+		tail.CFrame = root.CFrame * CFrame.new(-1.8, 0, 0)
+		for _, p in ipairs({ body, tail }) do
+			p.Parent = char
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1, w.Parent = root, p, p
+		end
+		local att = Instance.new("Attachment")
+		att.Name, att.Position, att.Parent = "LineAnchor", Vector3.new(1.5, 0.5, 0), root
 	end
-	local att = Instance.new("Attachment")
-	att.Name, att.Position, att.Parent = "LineAnchor", Vector3.new(1.5, 0.5, 0), root
 	local st = Biomes.swimStats(sessions[player] and sessions[player].profile and sessions[player].profile.Explore and sessions[player].profile.Explore.Swim or 0)
 	humanoid.WalkSpeed = st.Speed
 	-- Apparition pres de son terrarium (ou de la zone de peche si aucune parcelle n'est libre)
