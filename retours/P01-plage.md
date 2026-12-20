@@ -2,7 +2,7 @@
 id: P01-plage
 revision: 2
 fiche_sha: e10328f4a81007d85d5b79a36d79e3dbc6a64638
-statut: bloquee
+statut: en_cours
 ---
 
 # Retour P01-plage · révision 2 · bloquée
@@ -24,3 +24,7 @@ statut: bloquee
 1. Confirmer qu'aucune autre session Claude ne travaille dans ce dossier pendant la relève.
 2. Décider de feat/P1-plage local : le rebase sur docs/fah-p0 y a mélangé les fichiers de coordination. Proposition : rebaser 49ba20c seul sur origin/feat/P1-plage (3efc8fb) puis pousser, sans force-push. Le commit 992a4df appartient à l'autre session et n'a pas été touché.
 3. Ensuite, reprendre P01 : installer 49ba20c dans Place1 (depuis GitHub par HttpService) et exécuter les tests.
+
+## Reprise · 20/12/2026 (Paris)
+- L'équipe a validé la reprise dans la conversation Claude : rebaser le seul commit P01 sur origin/feat/P1-plage et relancer les tests. Statut repassé à `en_cours`.
+- Code rebasé : d5789bf sur 3efc8fb (cherry-pick de 49ba20c). Les commits locaux de l'autre session (704c78e, 178f14f, 992a4df) restent intacts dans la branche locale feat/P1-plage, non poussés.
