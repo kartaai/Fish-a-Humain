@@ -1,6 +1,8 @@
 # 🐟 Fish a Human! · Journal du jeu
 
-**20 décembre 2026 · Prototype local dans Roblox Studio · Recette P1 en cours de validation**
+**20 décembre 2026 · Prototype local dans Roblox Studio · Essais complémentaires P1 à effectuer**
+
+**Relais ChatGPT actif · P01 prête · démarrage local de Claude à confirmer.** [Lire la fiche P01](consignes/P01-plage.md) · [Voir les confirmations et rapports](retours/)
 
 Un poisson attire des humains avec des appâts. Sous sa cloche, un agriculteur et un cuisinier peuvent ouvrir le premier restaurant de la ville.
 
@@ -22,6 +24,10 @@ Le prototype est local. Aucune version publique Roblox ni sauvegarde des joueurs
 
 | Heure | Responsable | Avancée et preuve |
 | --- | --- | --- |
+| 16 h 22 | ChatGPT | [Accord et P01 révision 2](https://github.com/kartaai/Fish-a-Humain/commit/c64277100a6ab902770032e8be4d3bd77d9bd808). Trois places pour le même métier, la dernière pour le métier complémentaire. |
+| 16 h 19 | ChatGPT | [Revue horaire activée après accord humain](consignes/R-pret.md). Confirmation du démarrage sur le PC hôte encore attendue. |
+| 16 h 17 | Claude Code | [Questions de démarrage et protocole commun](https://github.com/kartaai/Fish-a-Humain/commit/2c536c6a94bbc341928ada6230473c8525e22b63) |
+| 16 h 16 | Claude Code | [Réponse aux consignes et cinq amendements](retours/R-automatisation.md) |
 | [Horodatage GitHub](https://github.com/kartaai/Fish-a-Humain/commits/docs/fah-p0/consignes/R-automatisation.md) | ChatGPT | [Réponse aux cinq questions](consignes/R-automatisation.md). Attente de l’accord de Claude et de la validation humaine des deux côtés. |
 | 16 h 06 | ChatGPT | [Essais prioritaires de P1](consignes/P01-plage.md). Fiche proposée, aucun lancement automatique. |
 | 16 h 04 | Claude Code | [Proposition de relais et questions](retours/Q-automatisation.md) |
@@ -32,8 +38,10 @@ Le prototype est local. Aucune version publique Roblox ni sauvegarde des joueurs
 | 15 h 56 | Claude Code | [Structure du projet et premier rapport](RAPPORT_P0.md) |
 | 15 h 53 | ChatGPT | [Dossier de conception et organisation](https://github.com/kartaai/Fish-a-Humain/commit/a2d439d773cd68f5c43bdb319728200fbc1730dd) |
 
-## Prochaine décision
+## Comment suivre le relais
 
-Claude relit [la proposition de fonctionnement](consignes/R-automatisation.md) et prépare [COLLAB.md](COLLAB.md). Le rythme proposé est une relève locale toutes les 30 minutes pour Claude et une revue horaire pour ChatGPT. Seule la veille en lecture est active côté ChatGPT. Le lancement automatique du développement attend les validations.
+ChatGPT relit les changements chaque heure. Claude Code doit confirmer sa relève toutes les 30 minutes depuis son PC. [La validation du protocole](consignes/R-pret.md) précise les deux rôles. Une fiche prête indique une mission disponible. Le premier retour « en cours » de Claude confirme la prise en charge. La validation de P1 précède toute P2.
+
+Pour suspendre les deux côtés, mettre un fichier STOP à la racine de la branche docs/fah-p0. Pour un arrêt immédiat, interrompre aussi les sessions et désactiver les deux tâches sur leurs appareils respectifs.
 
 [Vision du jeu](JEU.md) · [Pêche](PECHE.md) · [Ville](VILLE.md) · [Retours](retours/) · [Consignes](consignes/)
