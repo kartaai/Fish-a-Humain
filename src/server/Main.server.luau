@@ -1,4 +1,4 @@
--- Fish a Human! P4 · serveur : plage, PNJ, peche, tension, capture, ville, civilisation, economie, sauvegarde.
+-- Fish a Human! P4 + monde oceanique · serveur : ocean, terrariums, plage, PNJ, peche, tension, capture, ville, civilisation, economie, sauvegarde.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -48,18 +48,94 @@ local function block(name, size, pos, color, transparency, collide, parent, shap
 	p.Parent = parent or world
 	return p
 end
-block("Sand", Vector3.new(80, 10, 120), Vector3.new(40, 5, 0), Color3.fromRGB(240, 215, 150))
-block("Water", Vector3.new(80, 10, 120), Vector3.new(-40, 5, 0), Color3.fromRGB(40, 190, 200), 0.55, false)
-block("SwimFloor", Vector3.new(80, 1, 120), Vector3.new(-40, 5.5, 0), Color3.new(1, 1, 1), 1, true)
-for _, w in ipairs({
-	{ Vector3.new(1, 12, 122), Vector3.new(-80.5, 6, 0) },
-	{ Vector3.new(82, 12, 1), Vector3.new(-40, 6, 60.5) },
-	{ Vector3.new(82, 12, 1), Vector3.new(-40, 6, -60.5) },
-}) do
-	block("SwimWall", w[1], w[2], Color3.new(1, 1, 1), 1, true)
+-- ===== Ocean partage (formes simples, construit au demarrage) =====
+local O, FZ = Config.Ocean, Config.FishingZone
+local function sign(part, text, offset, color, size)
+	local g = Instance.new("BillboardGui")
+	g.Size, g.StudsOffset, g.AlwaysOnTop, g.Adornee, g.MaxDistance = size or UDim2.fromOffset(260, 46), offset or Vector3.new(0, 6, 0), true, part, 900
+	local l = Instance.new("TextLabel")
+	l.Name, l.Size, l.BackgroundTransparency, l.TextScaled, l.Text = "Text", UDim2.fromScale(1, 1), 1, true, text
+	l.TextColor3, l.Font, l.TextStrokeTransparency = color or Color3.new(1, 1, 1), Enum.Font.FredokaOne, 0.2
+	l.Parent = g
+	g.Parent = part
+	return l
 end
--- Fond provisoire sous les villes
-block("CityFloor", Vector3.new(260, 1, 380), Vector3.new(-210, -0.6, 0), Color3.fromRGB(70, 120, 150), 0, true)
+local function wall(name, size, pos)
+	return block(name, size, pos, Color3.new(1, 1, 1), 1, true)
+end
+-- Fond marin et eau : l'eau Terrain donne la nage native de Roblox (PC, mobile, manette)
+local terrain = workspace.Terrain
+terrain.WaterTransparency, terrain.WaterColor, terrain.WaterWaveSize = 0.8, Color3.fromRGB(25, 110, 150), 0.08
+block("Seabed", Vector3.new(O.MaxX - O.MinX, 4, O.MaxZ - O.MinZ), Vector3.new((O.MinX + O.MaxX) / 2, O.Floor - 2, (O.MinZ + O.MaxZ) / 2), Color3.fromRGB(70, 95, 110))
+do
+	local step = 248
+	for x = O.MinX, O.MaxX - 1, step do
+		for z = O.MinZ, O.MaxZ - 1, step do
+			local w, d = math.min(step, O.MaxX - x), math.min(step, O.MaxZ - z)
+			terrain:FillBlock(CFrame.new(x + w / 2, (O.Floor + O.Surface) / 2, z + d / 2), Vector3.new(w, O.Surface - O.Floor, d), Enum.Material.Water)
+		end
+		task.wait()
+	end
+end
+-- Bords de l'ocean (invisibles)
+local midX, midZ, h = (O.MinX + O.MaxX) / 2, (O.MinZ + O.MaxZ) / 2, O.Surface - O.Floor + 80
+wall("OceanEdge", Vector3.new(2, h, O.MaxZ - O.MinZ), Vector3.new(O.MinX - 1, O.Floor + h / 2, midZ))
+wall("OceanEdge", Vector3.new(2, h, O.MaxZ - O.MinZ), Vector3.new(O.MaxX + 1, O.Floor + h / 2, midZ))
+wall("OceanEdge", Vector3.new(O.MaxX - O.MinX, h, 2), Vector3.new(midX, O.Floor + h / 2, O.MinZ - 1))
+wall("OceanEdge", Vector3.new(O.MaxX - O.MinX, h, 2), Vector3.new(midX, O.Floor + h / 2, O.MaxZ + 1))
+-- Regions emergees : colonne de terre du fond a la surface, murs invisibles au ras de l'eau (le poisson reste dans l'eau)
+local regionsFolder = Instance.new("Folder")
+regionsFolder.Name = "Regions"
+regionsFolder.Parent = world
+for _, r in ipairs(Config.Regions) do
+	local top = O.Surface + 2
+	local height = top - O.Floor
+	local land = block(r.Id == "Start" and "Sand" or ("Region_" .. r.Id), Vector3.new(r.Size.X, height, r.Size.Z), Vector3.new(r.Center.X, O.Floor + height / 2, r.Center.Z), r.Color, 0, true, r.Id == "Start" and world or regionsFolder)
+	local c, sx, sz = r.Center, r.Size.X / 2 + 0.6, r.Size.Z / 2 + 0.6
+	for _, wdef in ipairs({ { Vector3.new(1, 40, r.Size.Z + 2), Vector3.new(c.X - sx, top + 15, c.Z) }, { Vector3.new(1, 40, r.Size.Z + 2), Vector3.new(c.X + sx, top + 15, c.Z) },
+		{ Vector3.new(r.Size.X + 2, 40, 1), Vector3.new(c.X, top + 15, c.Z - sz) }, { Vector3.new(r.Size.X + 2, 40, 1), Vector3.new(c.X, top + 15, c.Z + sz) } }) do
+		wall("CoastWall", wdef[1], wdef[2]).Parent = regionsFolder
+	end
+	local marker = block("RegionSign_" .. r.Id, Vector3.new(1, 1, 1), Vector3.new(c.X, top + 18, c.Z), Color3.new(1, 1, 1), 1, false, regionsFolder)
+	sign(marker, r.Fishable and (r.Label .. " · zone de pêche") or (r.Label .. " · biome " .. r.Phase .. " · pêche verrouillée"), Vector3.new(0, 0, 0),
+		r.Fishable and Color3.fromRGB(255, 230, 120) or Color3.fromRGB(200, 220, 255), UDim2.fromOffset(320, 50))
+end
+-- Zone de peche : bouees a la surface devant la plage
+for _, p in ipairs({ { FZ.MinX, -FZ.HalfZ }, { FZ.MinX, FZ.HalfZ }, { FZ.MinX, 0 }, { (FZ.MinX + FZ.MaxX) / 2, -FZ.HalfZ }, { (FZ.MinX + FZ.MaxX) / 2, FZ.HalfZ } }) do
+	block("Buoy", Vector3.new(3, 3, 3), Vector3.new(p[1], O.Surface + 0.8, p[2]), Color3.fromRGB(255, 120, 30), 0, false, regionsFolder, Enum.PartType.Ball)
+end
+sign(block("FishingSign", Vector3.new(1, 1, 1), Vector3.new(FZ.MinX, O.Surface + 9, 0), Color3.new(1, 1, 1), 1, false, regionsFolder),
+	"ZONE DE PÊCHE · remonte à la surface", Vector3.new(0, 0, 0), Color3.fromRGB(255, 160, 60))
+local function inFishingZone(pos)
+	return pos.X >= FZ.MinX and pos.X <= FZ.MaxX and math.abs(pos.Z) <= FZ.HalfZ and pos.Y >= O.Surface - FZ.Depth
+end
+
+-- ===== Commune sous-marine : 12 terrariums permanents =====
+local plotsFolder = Instance.new("Folder")
+plotsFolder.Name = "Plots"
+plotsFolder.Parent = world
+local plotSigns = {}
+for i, c in ipairs(Config.Plots) do
+	local R = Config.TerrariumRadius
+	local base = block("TerrariumBase" .. i, Vector3.new(2, R * 2 + 6, R * 2 + 6), c + Vector3.new(0, -0.8, 0), Color3.fromRGB(95, 125, 135), 0, true, plotsFolder, Enum.PartType.Cylinder)
+	base.CFrame = CFrame.new(c + Vector3.new(0, -0.8, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	-- Verre : bloque les poissons, laisse voir la ville ; l'interieur est vide d'eau (air), comme un aquarium inverse
+	local glass = block("Terrarium" .. i, Vector3.new(R * 2, R * 2, R * 2), c + Vector3.new(0, 4, 0), Color3.fromRGB(190, 235, 255), 0.85, true, plotsFolder, Enum.PartType.Ball)
+	glass.CastShadow = false
+	terrain:FillBall(c + Vector3.new(0, 4, 0), R - 1, Enum.Material.Air)
+	local top = block("PlotSign" .. i, Vector3.new(1, 1, 1), c + Vector3.new(0, R + 12, 0), Color3.new(1, 1, 1), 1, false, plotsFolder)
+	plotSigns[i] = sign(top, ("Parcelle %d · libre"):format(i), Vector3.new(0, 0, 0), Color3.fromRGB(200, 230, 255))
+	if i % 4 == 0 then task.wait() end
+end
+sign(block("CommuneSign", Vector3.new(1, 1, 1), Vector3.new(-335, O.Floor + 90, 0), Color3.new(1, 1, 1), 1, false, plotsFolder),
+	"Commune sous-marine · 12 parcelles", Vector3.new(0, 0, 0), Color3.fromRGB(150, 230, 255), UDim2.fromOffset(340, 50))
+local function setPlotSign(i, text)
+	if plotSigns[i] then plotSigns[i].Text = text end
+end
+local function spawnPoint(s)
+	if s and s.plotPos then return s.plotPos + Vector3.new(0, 40, Config.TerrariumRadius + 18) end
+	return Vector3.new(-30, O.Surface - 2, 0)
+end
 
 local function msg(player, text)
 	if player.Parent then MsgRemote:FireClient(player, text) end
@@ -171,6 +247,7 @@ local function claimPlot(s)
 	for i, pos in ipairs(Config.Plots) do
 		if not claimedPlots[i] then
 			claimedPlots[i] = true
+			setPlotSign(i, "Ville de " .. (s.ownerName or "?"))
 			s.plotIndex, s.plotPos = i, pos
 			local f = Instance.new("Folder")
 			f.Name = "City_" .. i
@@ -218,6 +295,7 @@ end
 
 -- ===== Peche =====
 local function cleanAttempt(a)
+	if a.root and a.root.Parent then a.root.Anchored = false end -- le poisson peut de nouveau nager
 	if a.bait then a.bait:Destroy() end
 	if a.beam then a.beam:Destroy() end
 end
@@ -503,6 +581,10 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	local now = os.clock()
 	if now - s.lastCast < 0.25 then return end
 	s.lastCast = now
+	local fishRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not s.attempt and (not fishRoot or not inFishingZone(fishRoot.Position)) then
+		return msg(player, "Remonte à la surface dans la zone de pêche (bouées orange, devant la plage) pour lancer ta ligne.")
+	end
 	if pos.X < B.MinX or pos.X > B.MaxX or math.abs(pos.Z) > B.HalfZ then
 		return msg(player, "Hors zone : touche le sable de la plage, pas le bord ni l'eau (aucun coût).")
 	end
@@ -562,6 +644,12 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	end
 	s.attempt = a
 	s.holding = false
+	-- Le poisson reste immobile a la surface pendant la prise
+	if root then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.Anchored = true
+		a.root = root
+	end
 	StateRemote:FireClient(player, { phase = "approach" })
 	local pers = Catalog.find(Catalog.Personalities, best.traits.Personality)
 	msg(player, ("Appât lancé vers %s (%s : %s) · difficulté %s. Tu peux le déplacer en touchant ailleurs."):format(
@@ -680,6 +768,20 @@ function handlers.rerollMission(player, s, id)
 	msg(player, "Mission remplacée.")
 	sendProfile(player)
 end
+-- Deplacement rapide (en plus de la nage libre) : vers sa parcelle ou vers la zone de peche
+function handlers.travel(player, s, where)
+	if s.attempt then return msg(player, "Termine d'abord ta prise en cours.") end
+	local char = player.Character
+	if not char then return end
+	if where == "city" then
+		if not s.plotPos then return msg(player, "Pas de parcelle libre sur ce serveur.") end
+		char:PivotTo(CFrame.new(spawnPoint(s)))
+		msg(player, "Ta ville est dans le terrarium devant toi.")
+	elseif where == "fishing" then
+		char:PivotTo(CFrame.lookAt(Vector3.new(-25, O.Surface - 1, (player.UserId % 5 - 2) * 8), Vector3.new(40, O.Surface - 1, 0)))
+		msg(player, "Zone de pêche : choisis un appât puis touche un humain sur la plage.")
+	end
+end
 function handlers.buyDistrict(player, s)
 	local price, def = City.districtPrice(s.profile)
 	if not price then return msg(player, "Tous les quartiers sont construits.") end
@@ -763,7 +865,9 @@ local function setupCharacter(player, char)
 	end
 	local att = Instance.new("Attachment")
 	att.Name, att.Position, att.Parent = "LineAnchor", Vector3.new(1.5, 0.5, 0), root
-	char:PivotTo(CFrame.new(-22, 9.5, ((player.UserId % 7) - 3) * 6))
+	humanoid.WalkSpeed = Config.SwimSpeed
+	-- Apparition pres de son terrarium (ou de la zone de peche si aucune parcelle n'est libre)
+	char:PivotTo(CFrame.new(spawnPoint(sessions[player]) + Vector3.new(((player.UserId % 7) - 3) * 4, 0, 0)))
 end
 
 -- ===== Arrivee, sauvegarde, depart =====
@@ -838,7 +942,10 @@ local function endSession(player, keepPlot)
 	end
 	save(player, s, true)
 	if not keepPlot then
-		if s.plotIndex then claimedPlots[s.plotIndex] = nil end
+		if s.plotIndex then
+			claimedPlots[s.plotIndex] = nil
+			setPlotSign(s.plotIndex, ("Parcelle %d · libre"):format(s.plotIndex))
+		end
 		if s.cityFolder then s.cityFolder:Destroy() end
 	end
 	sessions[player] = nil

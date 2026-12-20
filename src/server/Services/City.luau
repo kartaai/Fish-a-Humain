@@ -172,8 +172,8 @@ function City.render(session)
 		humans.Parent = folder
 	end
 
-	-- Cloche geante autour de la parcelle et nom du proprietaire
-	block(static, "Glass", Vector3.new(104, 104, 104), CFrame.new(c + Vector3.new(0, 4, 0)), Color3.fromRGB(190, 235, 255), 0.88, Enum.PartType.Ball)
+	-- Le terrarium (verre, socle, air interieur) est permanent et construit par le serveur pour les 12 parcelles ;
+	-- ici seulement le nom du proprietaire
 	local sign = block(static, "OwnerSign", Vector3.new(1, 1, 1), CFrame.new(c + Vector3.new(0, 30, 0)), Color3.new(1, 1, 1), 1)
 	label(sign, "Ville de " .. (session.ownerName or "?"), Vector3.new(0, 0, 0), Color3.fromRGB(255, 230, 120))
 
