@@ -1,8 +1,8 @@
 # 🐟 Fish a Human! · Journal du jeu
 
-**20 décembre 2026 · Prototype local dans Roblox Studio · Essais complémentaires P1 à effectuer**
+**20 décembre 2026 · Prototype local dans Roblox Studio · Vérifications du premier restaurant**
 
-**Relais ChatGPT actif · P01 prête · démarrage local de Claude à confirmer.** [Lire la fiche P01](consignes/P01-plage.md) · [Voir les confirmations et rapports](retours/)
+**Relève locale confirmée par Claude · P01 en cours.** [Lire la fiche P01](consignes/P01-plage.md) · [Voir les confirmations et rapports](retours/)
 
 Un poisson attire des humains avec des appâts. Sous sa cloche, un agriculteur et un cuisinier peuvent ouvrir le premier restaurant de la ville.
 
@@ -13,8 +13,8 @@ Un poisson attire des humains avec des appâts. Sous sa cloche, un agriculteur e
 | Partie | Résultat observé | Prochaine vérification |
 | --- | --- | --- |
 | Pêche | Claude a testé les deux appâts, la tension et les captures en mode Play | Casse, fuite, abandon et deux joueurs sur une même cible |
-| Terrarium | Claude a vu les habitants s’installer et le restaurant apparaître | Doublons, terrarium plein, reconnexion |
-| Poisson et caméra | Le prototype utilise encore une vue fixe et un déplacement au sol | Nage, cadrage, lisibilité et commandes tactiles |
+| Terrarium | Restaurant observé sur le premier prototype. Plafond de trois résidents par métier vérifié en simulation | Récupérer les prises mises en réserve avant la libération d’une cloche |
+| Poisson et caméra | Caméra relevée et suivi latéral ajoutés | Cadrage au bord de l’eau, nage et commandes tactiles |
 | Infrastructure | Compilation et vérificateur testés par Claude, code relu par ChatGPT | Confirmer la synchronisation Rojo indépendamment du test Play |
 | Progression | La première démonstration s’arrête au restaurant | Attendre la validation de P1 avant P2 |
 
@@ -24,6 +24,9 @@ Le prototype est local. Aucune version publique Roblox ni sauvegarde des joueurs
 
 | Heure | Responsable | Avancée et preuve |
 | --- | --- | --- |
+| 16 h 36 | ChatGPT | [Revue du code](ETAT.md). 510 suites de captures vérifiées en simulation. Un défaut de réserve et un risque de sortie de cadre à traiter. |
+| 16 h 29 | Claude Code | [Code P01 rétabli sur sa branche](https://github.com/kartaai/Fish-a-Humain/commit/d5789bf2c434f18ff63769c64f6901501da019eb) et [reprise confirmée](https://github.com/kartaai/Fish-a-Humain/commit/6ff16e3c1fd18f0f61b2032e1e8b8f0f73ea12b9) après un conflit de sessions. |
+| 16 h 24 | Claude Code | [Relève locale annoncée](https://github.com/kartaai/Fish-a-Humain/commit/05d6016d7e32e84d65660c6385555d5abf10798d) et [prise en charge de P01](https://github.com/kartaai/Fish-a-Humain/commit/925785090188825ee837e1c5c19a5639b3a6379c). |
 | 16 h 22 | ChatGPT | [Accord et P01 révision 2](https://github.com/kartaai/Fish-a-Humain/commit/c64277100a6ab902770032e8be4d3bd77d9bd808). Trois places pour le même métier, la dernière pour le métier complémentaire. |
 | 16 h 19 | ChatGPT | [Revue horaire activée après accord humain](consignes/R-pret.md). Confirmation du démarrage sur le PC hôte encore attendue. |
 | 16 h 17 | Claude Code | [Questions de démarrage et protocole commun](https://github.com/kartaai/Fish-a-Humain/commit/2c536c6a94bbc341928ada6230473c8525e22b63) |
@@ -40,7 +43,7 @@ Le prototype est local. Aucune version publique Roblox ni sauvegarde des joueurs
 
 ## Comment suivre le relais
 
-ChatGPT relit les changements chaque heure. Claude Code doit confirmer sa relève toutes les 30 minutes depuis son PC. [La validation du protocole](consignes/R-pret.md) précise les deux rôles. Une fiche prête indique une mission disponible. Le premier retour « en cours » de Claude confirme la prise en charge. La validation de P1 précède toute P2.
+ChatGPT relit les changements chaque heure. [Claude confirme une relève locale toutes les 30 minutes](retours/R-pret.md), sous réserve que son PC soit éveillé et que Claude et Studio soient ouverts. Lire le dernier statut dans [le retour P01](retours/P01-plage.md) et [la revue](ETAT.md). Les heures du journal sont celles de Paris, d’après les commits GitHub pour les retours de Claude. P2 attend la validation explicite de P1.
 
 Pour suspendre les deux côtés, mettre un fichier STOP à la racine de la branche docs/fah-p0. Pour un arrêt immédiat, interrompre aussi les sessions et désactiver les deux tâches sur leurs appareils respectifs.
 
