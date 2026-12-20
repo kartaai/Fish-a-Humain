@@ -4,6 +4,8 @@ return {
 	Zone = { Min = 0.4, Max = 0.7 },
 	NoticeRange = 40,
 	NpcPerJob = 2,
+	MaxPerJob = 3, -- une cloche a 4 places : un metier n'en prend que 3, la 4e reste libre pour l'autre metier
+	HookTimeout = 40, -- secondes max entre la morsure et la capture (meme pour la 1re prise assistee)
 	Domes = { Vector3.new(-35, 0, 42), Vector3.new(-35, 0, -42) },
 	Slots = { Vector3.new(-8, 0, -8), Vector3.new(8, 0, -8), Vector3.new(-8, 0, 8), Vector3.new(8, 0, 8) },
 	Jobs = {

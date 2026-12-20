@@ -16,7 +16,7 @@ local function newRemote(name)
 	return r
 end
 local CastRemote, HoldRemote, BaitRemote = newRemote("Cast"), newRemote("Hold"), newRemote("Bait")
-local StateRemote, MsgRemote = newRemote("State"), newRemote("Msg")
+local StateRemote, MsgRemote, AbandonRemote = newRemote("State"), newRemote("Msg"), newRemote("Abandon")
 
 -- Monde (cree a l'execution, la place Studio reste intacte)
 local world = Instance.new("Folder")
@@ -34,6 +34,15 @@ local function block(name, size, pos, color, transparency, collide, parent, shap
 end
 block("Sand", Vector3.new(80, 10, 120), Vector3.new(40, 5, 0), Color3.fromRGB(240, 215, 150))
 block("Water", Vector3.new(80, 10, 120), Vector3.new(-40, 5, 0), Color3.fromRGB(40, 190, 200), 0.55, false)
+-- Fond invisible (le poisson nage pres de la surface) et parois invisibles autour de l'eau
+block("SwimFloor", Vector3.new(80, 1, 120), Vector3.new(-40, 5.5, 0), Color3.new(1, 1, 1), 1, true)
+for _, w in ipairs({
+	{ Vector3.new(1, 12, 122), Vector3.new(-80.5, 6, 0) },
+	{ Vector3.new(82, 12, 1), Vector3.new(-40, 6, 60.5) },
+	{ Vector3.new(82, 12, 1), Vector3.new(-40, 6, -60.5) },
+}) do
+	block("SwimWall", w[1], w[2], Color3.new(1, 1, 1), 1, true)
+end
 
 local function msg(player, text)
 	MsgRemote:FireClient(player, text)
@@ -50,6 +59,10 @@ local function countAlive(job)
 		if npc.alive and npc.job == job then n += 1 end
 	end
 	return n
+end
+local function forgetNpc(npc)
+	local i = table.find(npcs, npc)
+	if i then table.remove(npcs, i) end
 end
 local function makeNpc(job)
 	local def = Config.Jobs[job]
@@ -119,11 +132,34 @@ local function release(player, session, a, text)
 	if a.done then return end
 	a.done = true
 	a.npc.reservedBy = nil
-	a.npc.humanoid.WalkSpeed = 8
+	if a.npc.model.Parent then a.npc.humanoid.WalkSpeed = 8 end
 	cleanAttempt(a)
 	if session.attempt == a then session.attempt = nil end
-	StateRemote:FireClient(player, { phase = "idle" })
-	if text then msg(player, text) end
+	session.holding = false
+	if player.Parent then
+		StateRemote:FireClient(player, { phase = "idle" })
+		if text then msg(player, text) end
+	end
+end
+
+local function domeCounts(session)
+	local used, perJob = 0, {}
+	for i = 1, #Config.Slots do
+		local job = session.slots[i]
+		if job then
+			used += 1
+			perJob[job] = (perJob[job] or 0) + 1
+		end
+	end
+	return used, perJob
+end
+
+local function sendHud(player, session)
+	if not player.Parent then return end
+	local used = domeCounts(session)
+	local stash = 0
+	for _, n in pairs(session.stash) do stash += n end
+	StateRemote:FireClient(player, { phase = "hud", hasDome = session.domePos ~= nil, domeZ = session.domePos and session.domePos.Z, used = used, total = #Config.Slots, stash = stash })
 end
 
 local function buildRestaurant(player, session)
@@ -142,38 +178,65 @@ local function buildRestaurant(player, session)
 	msg(player, "Restaurant ouvert ! L'agriculteur et le cuisinier cooperent. Fin de la demo P1.")
 end
 
+local function toStash(player, session, npc, text)
+	session.stash[npc.job] = (session.stash[npc.job] or 0) + 1
+	npc.model:Destroy()
+	msg(player, text)
+	sendHud(player, session)
+end
+
 local function install(player, session, npc)
+	if npc.installed or session.gone then
+		if session.gone and npc.model.Parent then npc.model:Destroy() end
+		return
+	end
+	npc.installed = true -- une prise ne s'installe qu'une fois
+	if not session.domePos then buildDome(session) end -- une cloche a pu se liberer
+	local label = Config.Jobs[npc.job].Label
+	if not session.domePos then
+		return toStash(player, session, npc, "Aucune cloche libre : " .. label .. " garde en reserve. Continue a pecher, il sera installe des qu'une cloche se libere.")
+	end
+	local used, perJob = domeCounts(session)
+	if used >= #Config.Slots then
+		return toStash(player, session, npc, "Cloche pleine (" .. used .. "/" .. #Config.Slots .. ") : " .. label .. " garde en reserve.")
+	end
+	if (perJob[npc.job] or 0) >= Config.MaxPerJob then
+		return toStash(player, session, npc, label .. " en reserve : " .. Config.MaxPerJob .. " " .. label .. "s occupent deja la cloche. La derniere place reste libre pour un autre metier.")
+	end
 	local slotIndex
 	for i = 1, #Config.Slots do
 		if not session.slots[i] then slotIndex = i break end
 	end
-	if not slotIndex or not session.domePos then
-		session.stash[npc.job] = (session.stash[npc.job] or 0) + 1
-		npc.model:Destroy()
-		msg(player, "Terrarium plein ou absent : la prise est gardee en reserve.")
-		return
-	end
-	session.slots[slotIndex] = npc.job
+	session.slots[slotIndex] = npc.job -- reservee avant toute attente : pas de double attribution
+	sendHud(player, session)
 	local target = session.domePos + Config.Slots[slotIndex]
 	local bubble = block("Bubble", Vector3.new(7, 7, 7), npc.root.Position, Color3.fromRGB(200, 240, 255), 0.5, false, world, Enum.PartType.Ball)
+	session.inFlight[npc] = bubble
 	for _, d in ipairs(npc.model:GetDescendants()) do
 		if d:IsA("BasePart") then d.Anchored = true end
 	end
 	local from, to = npc.root.Position, target + Vector3.new(0, 4, 5)
 	for i = 1, 30 do
+		if session.gone or not npc.model.Parent then break end
 		local p = from:Lerp(to, i / 30) + Vector3.new(0, math.sin(i / 30 * math.pi) * 6, 0)
 		npc.model:PivotTo(CFrame.new(p))
 		bubble.Position = p
 		task.wait(0.05)
 	end
 	bubble:Destroy()
+	session.inFlight[npc] = nil
+	if session.gone or not session.domeFolder or not session.domeFolder.Parent then
+		npc.model:Destroy() -- joueur parti pendant la bulle : rien ne reste dans le monde
+		return
+	end
 	block("House", Vector3.new(8, 5, 8), target + Vector3.new(0, 2.9, 0), Color3.fromRGB(235, 200, 150), 0, true, session.domeFolder)
 	block("HouseRoof", Vector3.new(9, 1, 9), target + Vector3.new(0, 5.9, 0), Color3.fromRGB(190, 70, 60), 0, true, session.domeFolder)
 	npc.model.Parent = session.domeFolder
 	npc.model:PivotTo(CFrame.new(target + Vector3.new(0, 3.2, 5.5)))
-	session.installed[npc.job] = true
-	msg(player, Config.Jobs[npc.job].Label .. " installe sous la cloche !")
-	if session.installed.Farmer and session.installed.Cook then buildRestaurant(player, session) end
+	session.installed[npc.job] = (session.installed[npc.job] or 0) + 1
+	msg(player, label .. " installe sous la cloche !")
+	local _, counts = domeCounts(session)
+	if counts.Farmer and counts.Cook then buildRestaurant(player, session) end
 end
 
 local function capture(player, session, a)
@@ -181,14 +244,14 @@ local function capture(player, session, a)
 	a.done = true
 	local npc = a.npc
 	npc.alive, npc.reservedBy = false, nil
+	forgetNpc(npc)
 	cleanAttempt(a)
 	if session.attempt == a then session.attempt = nil end
+	session.holding = false
 	session.captures += 1
 	StateRemote:FireClient(player, { phase = "idle" })
 	msg(player, "Capture ! " .. Config.Jobs[npc.job].Label .. " dans une bulle d'air.")
-	task.spawn(function()
-		install(player, session, npc)
-	end)
+	task.spawn(install, player, session, npc)
 	task.delay(5, function()
 		if countAlive(npc.job) < Config.NpcPerJob then makeNpc(npc.job) end
 	end)
@@ -208,15 +271,19 @@ local function runAttempt(player, session, a)
 	if a.done then return end
 	a.phase = "hooked"
 	npc.humanoid.WalkSpeed = 0
-	msg(player, "Il a mordu ! Maintiens TIRER pour remonter, relache pour detendre. Reste dans la zone verte.")
+	msg(player, "Il a mordu ! Maintiens TIRER pour remonter, relache pour detendre. Reste dans la zone verte. LACHER pour abandonner.")
 	local assisted = session.captures == 0
 	local tension, progress, over, slack, acc = 0.3, 0, 0, 0, 0
-	local last = os.clock()
+	local hookedAt = os.clock()
+	local last = hookedAt
 	while not a.done do
 		local now = os.clock()
 		local dt = now - last
 		last = now
-		if not npc.alive or not player.Parent then return release(player, session, a) end
+		if not npc.alive or not npc.model.Parent or not player.Parent then return release(player, session, a) end
+		if now - hookedAt > Config.HookTimeout then
+			return release(player, session, a, "Trop long : il s'est decroche. Relance l'appat quand tu veux.")
+		end
 		if session.holding then tension = math.min(1, tension + 0.55 * dt) else tension = math.max(0, tension - 0.45 * dt) end
 		if tension >= Z.Min and tension <= Z.Max then progress += (assisted and 0.2 or 0.12) * dt else progress = math.max(0, progress - 0.03 * dt) end
 		over = tension > 0.9 and over + dt or math.max(0, over - dt)
@@ -228,13 +295,17 @@ local function runAttempt(player, session, a)
 		acc += dt
 		if acc >= 0.1 then
 			acc = 0
-			StateRemote:FireClient(player, { phase = "tension", tension = tension, progress = progress, warn = tension > 0.85 })
+			StateRemote:FireClient(player, { phase = "tension", tension = tension, progress = progress, warn = tension > 0.85, left = Config.HookTimeout - (now - hookedAt) })
 		end
 		if progress >= 1 then return capture(player, session, a) end
 		RunService.Heartbeat:Wait()
 	end
 end
 
+AbandonRemote.OnServerEvent:Connect(function(player)
+	local s = sessions[player]
+	if s and s.attempt then release(player, s, s.attempt, "Ligne ramenee. Tu peux relancer quand tu veux.") end
+end)
 BaitRemote.OnServerEvent:Connect(function(player, name)
 	local s = sessions[player]
 	if s and typeof(name) == "string" and Config.Baits[name] then s.bait = name end
@@ -250,7 +321,7 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	if now - s.lastCast < 0.25 then return end
 	s.lastCast = now
 	if pos.X < B.MinX or pos.X > B.MaxX or math.abs(pos.Z) > B.HalfZ then
-		return msg(player, "Hors zone : vise la plage (aucun cout).")
+		return msg(player, "Hors zone : touche le sable de la plage, pas le bord ni l'eau (aucun cout).")
 	end
 	local target = Vector3.new(pos.X, B.Top + 0.8, pos.Z)
 	local cur = s.attempt
@@ -283,6 +354,8 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 		a.beam = beam
 	end
 	s.attempt = a
+	s.holding = false
+	StateRemote:FireClient(player, { phase = "approach" })
 	msg(player, "Appat lance. Tu peux le deplacer en touchant ailleurs.")
 	task.spawn(runAttempt, player, s, a)
 end)
@@ -308,16 +381,17 @@ local function setupCharacter(player, char)
 	end
 	local att = Instance.new("Attachment")
 	att.Name, att.Position, att.Parent = "LineAnchor", Vector3.new(1.5, 0.5, 0), root
-	char:PivotTo(CFrame.new(-22, 3, 0))
+	char:PivotTo(CFrame.new(-22, 9.5, 0))
 end
 
 local function onPlayerAdded(player)
-	local s = { bait = "Pizza", holding = false, captures = 0, lastCast = 0, installed = {}, slots = {}, stash = {}, restaurant = false }
+	local s = { bait = "Pizza", holding = false, captures = 0, lastCast = 0, installed = {}, slots = {}, stash = {}, inFlight = {}, restaurant = false }
 	sessions[player] = s
 	local hasDome = buildDome(s)
 	player.CharacterAdded:Connect(function(char) setupCharacter(player, char) end)
 	if player.Character then task.spawn(setupCharacter, player, player.Character) end
 	task.delay(2, function()
+		sendHud(player, s)
 		msg(player, hasDome and "Tu es un poisson ! Choisis un appat (Pizza pour l'agriculteur, Poele pour le cuisinier), puis touche la plage pres de lui."
 			or "Plus de cloche libre sur ce serveur : tes prises iront en reserve.")
 	end)
@@ -327,7 +401,16 @@ for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
 Players.PlayerRemoving:Connect(function(player)
 	local s = sessions[player]
 	if not s then return end
+	s.gone = true
 	if s.attempt then release(player, s, s.attempt) end
+	for npc, bubble in pairs(s.inFlight) do -- prises en vol dans leur bulle
+		bubble:Destroy()
+		if npc.model.Parent then npc.model:Destroy() end
+	end
+	s.inFlight = {}
+	for _, npc in ipairs(npcs) do
+		if npc.reservedBy == player then npc.reservedBy = nil end
+	end
 	if s.domeIndex then claimedDomes[s.domeIndex] = nil end
 	if s.domeFolder then s.domeFolder:Destroy() end
 	sessions[player] = nil

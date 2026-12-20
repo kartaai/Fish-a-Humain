@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local CastRemote, HoldRemote, BaitRemote = remotes:WaitForChild("Cast"), remotes:WaitForChild("Hold"), remotes:WaitForChild("Bait")
 local StateRemote, MsgRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Msg")
+local AbandonRemote = remotes:WaitForChild("Abandon")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local sand = workspace:WaitForChild("FAH_World"):WaitForChild("Sand")
@@ -58,6 +59,22 @@ local pull = make("TextButton", {
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, pull)
 local function hold(v) HoldRemote:FireServer(v) end
+
+-- Lacher (abandon de la ligne), visible seulement pendant une tentative
+local letGo = make("TextButton", {
+	Size = UDim2.fromOffset(110, 46), Position = UDim2.new(1, -140, 1, -210), Text = "LACHER", TextScaled = true, Visible = false,
+	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(90, 110, 130), TextColor3 = Color3.new(1, 1, 1),
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 12) }, letGo)
+letGo.Activated:Connect(function() AbandonRemote:FireServer() end)
+
+-- Etat de la cloche et de la reserve
+local domeLabel = make("TextLabel", {
+	Size = UDim2.fromOffset(330, 34), Position = UDim2.new(0, 14, 0, 70), BackgroundColor3 = Color3.fromRGB(20, 60, 90),
+	BackgroundTransparency = 0.35, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "Cloche : ...",
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeLabel)
+local domeZ
 pull.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then hold(true) end
 end)
@@ -66,6 +83,7 @@ pull.InputEnded:Connect(function(input)
 end)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if input.KeyCode == Enum.KeyCode.Space then hold(true) return end
+	if input.KeyCode == Enum.KeyCode.X and not processed then AbandonRemote:FireServer() return end
 	if processed then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		local pos = input.Position
@@ -89,6 +107,16 @@ local cursor = make("Frame", { Size = UDim2.new(0, 6, 1.4, 0), AnchorPoint = Vec
 local progBack = make("Frame", { Size = UDim2.fromOffset(360, 12), Position = UDim2.new(0.5, -180, 1, -80), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Visible = false }, gui)
 local progFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 210, 50), BorderSizePixel = 0 }, progBack)
 StateRemote.OnClientEvent:Connect(function(s)
+	if s.phase == "hud" then
+		domeZ = s.domeZ
+		if not s.hasDome then
+			domeLabel.Text = "Pas de cloche libre · Reserve : " .. s.stash
+		else
+			domeLabel.Text = ("Cloche : %d/%d places · Reserve : %d"):format(s.used, s.total, s.stash)
+		end
+		return
+	end
+	letGo.Visible = s.phase == "approach" or s.phase == "tension"
 	local on = s.phase == "tension"
 	bar.Visible, progBack.Visible = on, on
 	if on then
@@ -102,7 +130,9 @@ end)
 RunService:BindToRenderStep("FAHCamera", Enum.RenderPriority.Camera.Value + 1, function()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local z = root and root.Position.Z or 0
+	-- Au-dessus de l'eau : le poisson sous la surface, le rebord et le dessus de la plage, et la cloche du joueur sur le cote
+	local zc = domeZ and (z + (domeZ - z) * 0.35) or z
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = CFrame.lookAt(Vector3.new(-14, 6, z), Vector3.new(30, 12, z))
+	camera.CFrame = CFrame.lookAt(Vector3.new(-62, 34, zc), Vector3.new(12, 4, zc))
 	camera.FieldOfView = 70
 end)
