@@ -90,7 +90,7 @@ local function setSprint(on)
 	sprinting = on
 	SprintRemote:FireServer(on)
 end
-local sprintButton = btn({ Name = "SprintButton", Size = UDim2.fromOffset(96, 40), Position = UDim2.new(1, -110, 1, -54), Text = "SPRINT", BackgroundColor3 = Color3.fromRGB(90, 220, 255) }, gui)
+local sprintButton = btn({ Name = "SprintButton", Size = UDim2.fromOffset(96, 40), Position = UDim2.new(0, 216, 1, -54), Text = "SPRINT", BackgroundColor3 = Color3.fromRGB(90, 220, 255) }, gui)
 sprintButton.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then setSprint(true) end
 end)
@@ -226,7 +226,7 @@ btn({ Name = "MapButton", Size = UDim2.fromOffset(118, 24), Position = UDim2.new
 
 -- ===== Observation de la ville : camera dediee, orientable et zoomable =====
 local observing = false
-local yaw, pitch, dist = 0, 35, 70
+local yaw, pitch, dist = 0, 30, 36 -- la camera reste dans la bulle d'air du terrarium (rayon 52)
 local dragging = false
 local obsBar = make("Frame", { Name = "ObserveBar", Size = UDim2.fromOffset(420, 40), Position = UDim2.new(0.5, -210, 1, -96), BackgroundTransparency = 1, Visible = false }, gui)
 local function obsButton(text, x, w, color, fn)
@@ -234,8 +234,8 @@ local function obsButton(text, x, w, color, fn)
 end
 obsButton("GAUCHE", 0, 0.18, nil, function() yaw -= 30 end)
 obsButton("DROITE", 0.18, 0.18, nil, function() yaw += 30 end)
-obsButton("+", 0.36, 0.12, nil, function() dist = math.max(20, dist - 12) end)
-obsButton("-", 0.48, 0.12, nil, function() dist = math.min(120, dist + 12) end)
+obsButton("+", 0.36, 0.12, nil, function() dist = math.max(15, dist - 12) end)
+obsButton("-", 0.48, 0.12, nil, function() dist = math.min(46, dist + 12) end)
 local function stopObserve()
 	if not observing then return end
 	observing = false
@@ -260,9 +260,9 @@ local function startObserve()
 				yaw += st.Position.X * 120 * dt
 				pitch = math.clamp(pitch - st.Position.Y * 60 * dt, 10, 80)
 			elseif st.KeyCode == Enum.KeyCode.ButtonR2 and st.Position.Z > 0.2 then
-				dist = math.max(20, dist - 60 * dt)
+				dist = math.max(15, dist - 60 * dt)
 			elseif st.KeyCode == Enum.KeyCode.ButtonL2 and st.Position.Z > 0.2 then
-				dist = math.min(120, dist + 60 * dt)
+				dist = math.min(46, dist + 60 * dt)
 			end
 		end
 		local center = plotPos() + Vector3.new(0, 6, 0)
@@ -284,14 +284,14 @@ end)
 UserInputService.InputChanged:Connect(function(input)
 	if not observing then return end
 	if input.UserInputType == Enum.UserInputType.MouseWheel then
-		dist = math.clamp(dist - input.Position.Z * 8, 20, 120)
+		dist = math.clamp(dist - input.Position.Z * 8, 15, 46)
 	elseif dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 		yaw -= input.Delta.X * 0.4
 		pitch = math.clamp(pitch + input.Delta.Y * 0.3, 10, 80)
 	end
 end)
 UserInputService.TouchPinch:Connect(function(_, scale, _, _, processed)
-	if observing and not processed then dist = math.clamp(dist / math.max(0.5, scale) ^ 0.05, 20, 120) end
+	if observing and not processed then dist = math.clamp(dist / math.max(0.5, scale) ^ 0.05, 15, 46) end
 end)
 
 -- ===== Mise a jour par image : boussole, endurance, point sur la carte =====

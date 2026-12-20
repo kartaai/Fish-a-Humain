@@ -403,7 +403,7 @@ function render.HUMANDEX(p)
 				local locked = p.baits and p.baits[Config.Jobs[sp].Bait] == false
 				line2 = ("Indice : appât %s%s"):format(bait.Label, locked and (" (débloqué par le " .. ((Catalog.building(bait.Unlock) or {}).Label or "?") .. ")") or "")
 			end
-			local line3 = known and ("Captures %d · meilleure prise ×%.2f · plus grande taille %s · rareté max %s"):format(count, st and st.BestMult or 0,
+			local line3 = known and ("Captures %d · meilleure prise %s · plus grande taille %s · rareté max %s"):format(count, (st and (st.BestMult or 0) > 0) and ("×" .. string.format("%.2f", st.BestMult)) or "?",
 				SIZE_LABEL[st and st.BestSize or 0] or "?", string.rep("★", st and st.BestStars or 0)) or ""
 			r = row(known and 70 or 52)
 			text(r, ("%s · <font color='#9ADFFF'>%s</font> · %s\n%s%s"):format(name, Biomes.Regions[regionId].Short, table.concat(cells, " · "), line2, line3 ~= "" and ("\n" .. line3) or ""), 0, 1)
