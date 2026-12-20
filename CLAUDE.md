@@ -19,6 +19,7 @@ Pour une demande de travail, lis le début de ETAT.md puis la seule rubrique uti
 | Données, sécurité, multijoueur, contrôle qualité | TECH.md | T01–T04 |
 
 ## Règles de travail
+- **Règle fondamentale (équipe, 2026-12-20) : aucun asset visuel.** Ne crée ni décors, ni modèles 3D, ni textures, ni environnements stylisés : l’équipe les fera avec Meshy. Travaille uniquement les fonctionnalités des phases P, pour qu’elles marchent sans bug. Les formes neutres strictement nécessaires au gameplay restent permises.
 - La dernière consigne de l’équipe détermine la tâche. Une idée du catalogue ne déclenche aucun développement. P0 ne crée aucun gameplay.
 - Pour chercher un symbole, utilise d’abord la carte des chemins puis une recherche ciblée. Évite les dumps Studio, le dépôt entier, les dépendances, les binaires et les journaux complets.
 - Avant modification, vérifie la cible, la propriété du fichier ou de l’instance et le diff en cours. Préserve le travail existant. Ne publie rien et ne pousse rien sans consigne explicite.
