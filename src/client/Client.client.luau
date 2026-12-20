@@ -46,7 +46,7 @@ local function paintBaits()
 end
 for i, name in ipairs(Config.BaitOrder) do
 	local b = make("TextButton", {
-		Size = UDim2.fromOffset(150, 40), Position = UDim2.new(0, 14, 1, -58 - (i - 1) * 46), Text = Config.Baits[name].Label, TextScaled = true,
+		Size = UDim2.fromOffset(95, 36), Position = UDim2.new(0, 14 + ((i - 1) % 2) * 99, 1, -54 - math.floor((i - 1) / 2) * 40), Text = Config.Baits[name].Label, TextScaled = true,
 		Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(40, 40, 40),
 	}, gui)
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
@@ -148,6 +148,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	letGo.Visible = s.phase == "approach" or s.phase == "tension"
 	local on = s.phase == "tension"
 	bar.Visible, progBack.Visible, timerLabel.Visible = on, on, on
+	for _, b in pairs(baitButtons) do b.Visible = not on end -- la jauge prend leur place sur petit ecran
 	if on then
 		timerLabel.Text = ("%d s"):format(math.ceil(math.max(0, s.left or 0)))
 		cursor.Position = UDim2.fromScale(s.tension, 0)

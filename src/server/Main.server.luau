@@ -494,7 +494,7 @@ function handlers.buyDecor(player, s, decorId)
 	if #s.profile.Decor >= #Catalog.DecorSpots then return msg(player, "Plus d'emplacement de décoration.") end
 	if not spend(player, s, def.Price) then return end
 	table.insert(s.profile.Decor, decorId)
-	msg(player, def.Label .. " posé dans ta ville.")
+	msg(player, "Nouvelle décoration dans ta ville : " .. def.Label .. ".")
 	refresh(player)
 end
 RequestRemote.OnServerEvent:Connect(function(player, kind, arg)
