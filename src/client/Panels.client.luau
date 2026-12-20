@@ -1,10 +1,11 @@
--- Fish a Human! P3 · panneaux provisoires : Peche (niveau, cannes, appats speciaux, missions), Ville, Boutique, HumanDex.
+-- Fish a Human! P4 · panneaux provisoires : Civilisation (age, ressources, batiments, technologies, fabrication, habitants, evenements), Peche (niveau, cannes, appats speciaux, missions), Ville, Boutique, HumanDex.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("FishAHuman")
 local Config = require(shared:WaitForChild("Config"))
 local Catalog = require(shared:WaitForChild("Catalog"))
 local FC = require(shared:WaitForChild("FishingCatalog"))
+local CC = require(shared:WaitForChild("CivCatalog"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local StateRemote, RequestRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Request")
 local player = Players.LocalPlayer
@@ -18,7 +19,7 @@ end
 local DARK, LIGHT, ACCENT = Color3.fromRGB(20, 50, 80), Color3.fromRGB(240, 245, 250), Color3.fromRGB(255, 200, 40)
 local gui = make("ScreenGui", { Name = "FAHPanels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
 
-local tabs = { "PÊCHE", "VILLE", "BOUTIQUE", "HUMANDEX" }
+local tabs = { "CIVILISATION", "PÊCHE", "VILLE", "BOUTIQUE", "HUMANDEX" }
 local current, profile
 local tabButtons = {}
 local panel = make("Frame", {
@@ -83,6 +84,123 @@ local function statLine(def)
 	local parts = {}
 	for _, k in ipairs(FC.StatOrder) do table.insert(parts, FC.StatLabels[k]:sub(1, 4) .. " " .. def[k]) end
 	return table.concat(parts, " · ")
+end
+-- ===== CIVILISATION =====
+local civSection = "Bâtiments"
+local SECTIONS = { "Bâtiments", "Technologies", "Fabrication", "Habitants" }
+local GREEN, RED = Color3.fromRGB(124, 255, 154), Color3.fromRGB(255, 120, 110)
+local function mmss(sec)
+	sec = math.max(0, math.floor(sec))
+	return ("%d:%02d"):format(sec // 60, sec % 60)
+end
+local function jobLabel(job) return Config.Jobs[job] and Config.Jobs[job].Label or job end
+render["CIVILISATION"] = function(p)
+	local c = p.civ
+	title.Text = ("Âge %d/%d · %s · %d habitants actifs"):format(c.Age, c.MaxAge, c.AgeLabel, c.Workers)
+	-- Ressources
+	local r = row(40)
+	local parts = { ("<font color='#FFE08A'>%d 🐚</font>"):format(p.coins) }
+	for _, res in ipairs(c.Resources) do
+		table.insert(parts, ("%s %d <font color='#7CFF9A'>(+%s/min)</font>"):format(CC.Resources[res.Id].Short, res.Amount, tostring(res.PerMinute)))
+	end
+	text(r, table.concat(parts, "  ") .. ("\n<font color='#AAB8C8'>Stockage max %d par ressource</font>"):format(c.Storage), 0, 1)
+	-- Evenements en cours
+	for _, e in ipairs(c.Events) do
+		r = row(36)
+		r.BackgroundColor3 = e.Building and Color3.fromRGB(120, 50, 50) or Color3.fromRGB(50, 100, 70)
+		text(r, ("<b>%s</b> · %s%s · %s"):format(e.Label, e.Text, e.Building and (" (" .. e.Building .. ")") or "", mmss(e.Left)), 0, e.Repair and 0.7 or 1)
+		if e.Repair then button(r, "RÉPARER " .. e.Repair, 0.7, 0.3, ACCENT, function() RequestRemote:FireServer("civRepair") end) end
+	end
+	-- Age suivant
+	local n = c.Next
+	if n then
+		r = row(52)
+		local techs = {}
+		for _, t in ipairs(n.Techs) do table.insert(techs, (t.Done and "✓ " or "✗ ") .. t.Label) end
+		local cost = {}
+		for _, k in ipairs({ "Coins", "Food", "Materials", "Energy", "Research" }) do
+			if n.Cost[k] then table.insert(cost, n.Cost[k] .. " " .. CC.Resources[k].Short) end
+		end
+		local ok = n.CostOk and n.TechsOk and n.Workers >= n.WorkersNeed
+		text(r, ("<b>Âge %d : %s</b> · habitants %d/%d · %s\n%s"):format(n.Age, n.Label, n.Workers, n.WorkersNeed, table.concat(techs, ", "), table.concat(cost, " · ")), 0, 0.72)
+		button(r, "PASSER", 0.72, 0.28, ok and ACCENT or GREY, function() RequestRemote:FireServer("civAdvance") end)
+	end
+	-- Sous-onglets
+	r = row(30)
+	r.BackgroundTransparency = 1
+	for i, name in ipairs(SECTIONS) do
+		local b = button(r, name, (i - 1) / #SECTIONS, 1 / #SECTIONS, name == civSection and ACCENT or LIGHT, function()
+			civSection = name
+			redraw()
+		end)
+		b.Name = "Civ_" .. name
+	end
+	if civSection == "Bâtiments" then
+		for _, b in ipairs(c.Buildings) do
+			r = row(46)
+			local state
+			if b.Level == 0 then
+				state = "non construit"
+			elseif b.Broken then
+				state = "<font color='#FF7A6E'>EN PANNE</font>"
+			elseif b.Staffed then
+				state = "<font color='#7CFF9A'>actif</font>"
+			else
+				local miss = {}
+				for _, j in ipairs(b.Missing or {}) do table.insert(miss, jobLabel(j)) end
+				state = "<font color='#FF7A6E'>manque " .. (#miss > 0 and table.concat(miss, " ou ") or "ses deux métiers") .. "</font>"
+			end
+			text(r, ("<b>%s</b> niv %d/%d · %s\n%s"):format(b.Label, b.Level, b.Max, state, b.Effect), 0, 0.66)
+			if b.Locked then
+				text(r, b.Age > c.Age and ("🔒 âge " .. b.Age) or "🔒 à ouvrir", 0.66, 0.34, GREY, Enum.TextXAlignment.Center)
+			elseif b.Cost then
+				button(r, (b.Level == 0 and "BÂTIR " or "AMÉLIORER ") .. b.Cost, 0.66, 0.34, b.CanPay and ACCENT or GREY, function() RequestRemote:FireServer("civBuild", b.Id) end)
+			else
+				text(r, "MAX", 0.66, 0.34, GREEN, Enum.TextXAlignment.Center)
+			end
+		end
+	elseif civSection == "Technologies" then
+		for _, t in ipairs(c.Techs) do
+			r = row(44)
+			text(r, ("<b>%s</b> · âge %d\n%s"):format(t.Label, t.Age, t.Effect), 0, 0.66, t.Done and GREEN or LIGHT)
+			if t.Done then
+				text(r, "DÉCOUVERTE", 0.66, 0.34, GREEN, Enum.TextXAlignment.Center)
+			elseif t.Locked then
+				text(r, "🔒 âge " .. t.Age, 0.66, 0.34, GREY, Enum.TextXAlignment.Center)
+			else
+				button(r, t.Cost, 0.66, 0.34, t.CanPay and ACCENT or GREY, function() RequestRemote:FireServer("civResearch", t.Id) end)
+			end
+		end
+	elseif civSection == "Fabrication" then
+		header(c.CraftSlots > 0 and ("Fabrications en cours (%d/%d)"):format(#c.Crafts, c.CraftSlots) or "Construis la Manufacture d'appâts (âge 2) pour fabriquer")
+		local ready = false
+		for _, j in ipairs(c.Crafts) do
+			r = row(32)
+			ready = ready or j.Left <= 0
+			text(r, ("%d %s · %s"):format(j.Count, FC.Consumables[j.Item].Label, j.Left <= 0 and "<font color='#7CFF9A'>prêt</font>" or mmss(j.Left)), 0, 1)
+		end
+		if #c.Crafts > 0 then
+			r = row(34)
+			button(r, "RÉCUPÉRER LES APPÂTS PRÊTS", 0, 1, ready and ACCENT or GREY, function() RequestRemote:FireServer("civCollect") end)
+		end
+		header("Recettes (les appâts rejoignent l'inventaire de pêche)")
+		for _, rc in ipairs(c.Recipes) do
+			r = row(44)
+			text(r, ("<b>%d %s</b> · %s · %s\n%s"):format(rc.Count, FC.Consumables[rc.Item].Label, rc.Cost, mmss(rc.Seconds), rc.Lock and ("<font color='#FF7A6E'>" .. rc.Lock .. "</font>") or FC.Consumables[rc.Item].Hint), 0, 0.7)
+			button(r, "FABRIQUER", 0.7, 0.3, (not rc.Lock and rc.CanPay) and ACCENT or GREY, function() RequestRemote:FireServer("civCraft", rc.Id) end)
+		end
+	else
+		header(("Pêche : +%d m de visée · +%.1f s de ligne · +%d %% de rareté"):format(c.Fishing.Notice, c.Fishing.LineTime, math.floor(c.Fishing.Luck * 100)))
+		if #c.People == 0 then text(row(36), "Aucun habitant installé : installe tes prises dans l'onglet VILLE.", 0, 1, GREY) end
+		for _, h in ipairs(c.People) do
+			r = row(40)
+			local stars = Catalog.find(Catalog.Rarities, h.Rarity)
+			text(r, ("<b>%s</b> <font color='%s'>%s</font>%s · niv %d%s\nEfficacité ×%.2f · +%.1f %s/min · %s"):format(
+				jobLabel(h.Job), hex(rarityColor(h.Rarity)), string.rep("★", stars and stars.Stars or 1), h.Mutation ~= "None" and (" · " .. h.Mutation) or "",
+				h.Level, h.NextIn and (" (prochain dans " .. h.NextIn .. " min)") or " (max)",
+				h.Eff, h.Contribution, CC.Resources[h.Resource].Short, CC.Work[h.Job].Spec), 0, 1)
+		end
+	end
 end
 render["PÊCHE"] = function(p)
 	local f = p.fisher
@@ -225,8 +343,10 @@ function render.HUMANDEX(p)
 end
 
 local function redraw()
+	local keep = list.CanvasPosition
 	clear()
 	order = 0
+	task.defer(function() list.CanvasPosition = keep end) -- le rafraichissement periodique garde la position de lecture
 	if not current then
 		panel.Visible = false
 		return
@@ -241,7 +361,7 @@ end
 
 for i, name in ipairs(tabs) do
 	local b = make("TextButton", {
-		Name = name, Size = UDim2.fromOffset(118, 30), Position = UDim2.new(1, -132, 0, 70 + (i - 1) * 34), Text = name, TextScaled = true,
+		Name = name, Size = UDim2.fromOffset(118, 28), Position = UDim2.new(1, -132, 0, 70 + (i - 1) * 30), Text = name, TextScaled = true,
 		Font = Enum.Font.FredokaOne, BackgroundColor3 = LIGHT, TextColor3 = DARK,
 	}, gui)
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)

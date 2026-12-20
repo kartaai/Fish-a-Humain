@@ -1,4 +1,4 @@
--- Fish a Human! P3 · serveur : plage, PNJ, peche, tension, capture, ville, economie, sauvegarde.
+-- Fish a Human! P4 · serveur : plage, PNJ, peche, tension, capture, ville, civilisation, economie, sauvegarde.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +13,8 @@ local NpcFactory = require(services:WaitForChild("NpcFactory"))
 local City = require(services:WaitForChild("City"))
 local ProfileStore = require(services:WaitForChild("ProfileStore"))
 local Rules = require(services:WaitForChild("FishingRules"))
+local Civilization = require(services:WaitForChild("Civilization"))
+local CC = require(shared:WaitForChild("CivCatalog"))
 local Progression = require(services:WaitForChild("Progression"))
 local B, Z, E = Config.Beach, Config.Zone, Catalog.Economy
 
@@ -149,7 +151,7 @@ local function snapshot(s)
 		fisher = { Level = p.Fisher.Level, XP = p.Fisher.XP, Next = FC.xpToNext(p.Fisher.Level), Max = FC.MaxLevel }, stats = p.Stats, missions = p.Missions,
 		decor = #p.Decor, decorMax = #Catalog.DecorSpots, humans = humans, buildings = buildings, dex = p.Dex, baits = baits,
 		bait = s.bait, plotX = s.plotPos and s.plotPos.X, plotZ = s.plotPos and s.plotPos.Z, saveMode = s.readOnly and "off" or ProfileStore.Mode,
-		captures = p.Captures,
+		captures = p.Captures, civ = Civilization.summary(p),
 	}
 end
 
@@ -298,7 +300,7 @@ local function capture(player, s, a, result)
 	local extras = {}
 	local baitP = a.baitProfile
 	local before = traits.Rarity
-	traits.Rarity = Rules.rollUpgrade(traits.Rarity, Rules.rodEffects(p.EquippedRod).UpgradeChance + (baitP and baitP.RarityBonus or 0))
+	traits.Rarity = Rules.rollUpgrade(traits.Rarity, Rules.rodEffects(p.EquippedRod).UpgradeChance + (baitP and baitP.RarityBonus or 0) + Civilization.luck(p))
 	if traits.Rarity ~= before then table.insert(extras, "Coup de chance : rareté améliorée d'une étoile !") end
 	if baitP and baitP.Def.MutationChance and traits.Mutation == "None" and math.random() < baitP.Def.MutationChance then
 		traits.Mutation = Rules.rollMutation()
@@ -518,7 +520,7 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 		special, s.special = nil, nil
 	end
 	local baitP = Rules.baitProfile(s.bait, special, Progression.unlockedJobs(unlockedFn(s)))
-	local bonus = City.noticeBonus(p)
+	local bonus = City.noticeBonus(p) + Civilization.noticeBonus(p)
 	local best, bestD, nearOther
 	for _, npc in ipairs(npcs) do
 		if npc.alive and not npc.reservedBy then
@@ -543,6 +545,10 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	local a = { id = HttpService:GenerateGUID(false), npc = best, bait = bait, phase = "approach", done = false }
 	a.baitProfile, a.special, a.baitId = baitP, special, special or s.bait
 	a.diff = Rules.difficulty(best.traits, p.EquippedRod, baitP)
+	-- P4 : technologie Ligne tressee
+	local line = Civilization.lineTime(p)
+	a.diff.Rod.BreakTime += line
+	a.diff.Rod.SlackTime += line
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local anchor = root and root:FindFirstChild("LineAnchor")
 	if anchor then
@@ -691,6 +697,41 @@ function handlers.buyDecor(player, s, decorId)
 	msg(player, "Nouvelle décoration dans ta ville : " .. def.Label .. ".")
 	refresh(player)
 end
+-- ===== Civilisation (P4) : toutes les actions sont validees ici =====
+local function civDone(player, s, ok, text)
+	if text then msg(player, text) end
+	if ok then refresh(player) else sendProfile(player) end
+end
+local function civSettle(s)
+	Civilization.settle(s.profile, os.time(), true)
+end
+function handlers.civBuild(player, s, bid)
+	if type(bid) ~= "string" or not CC.Buildings[bid] then return end
+	civSettle(s)
+	civDone(player, s, Civilization.build(s.profile, bid))
+end
+function handlers.civResearch(player, s, tid)
+	if type(tid) ~= "string" or not CC.Techs[tid] then return end
+	civSettle(s)
+	civDone(player, s, Civilization.research(s.profile, tid))
+end
+function handlers.civAdvance(player, s)
+	civSettle(s)
+	civDone(player, s, Civilization.advance(s.profile))
+end
+function handlers.civCraft(player, s, rid)
+	if type(rid) ~= "string" or not CC.Recipes[rid] then return end
+	civSettle(s)
+	civDone(player, s, Civilization.craft(s.profile, rid, s.profile.Fisher.Level, os.time()))
+end
+function handlers.civCollect(player, s)
+	local got = Civilization.collect(s.profile, os.time())
+	civDone(player, s, #got > 0, #got > 0 and ("Appâts récupérés : " .. table.concat(got, ", ") .. ".") or "Aucune fabrication terminée.")
+end
+function handlers.civRepair(player, s)
+	civSettle(s)
+	civDone(player, s, Civilization.repair(s.profile, os.time()))
+end
 RequestRemote.OnServerEvent:Connect(function(player, kind, arg)
 	local s = sessions[player]
 	if not s or not s.profile or s.gone or type(kind) ~= "string" or not handlers[kind] then return end
@@ -730,6 +771,7 @@ local function save(player, s, releaseLock)
 	if not s.profile or s.readOnly then return false end
 	s.profile.LastSeen = os.time()
 	s.profile.LastRate = City.ratePerSecond(s.profile)
+	Civilization.settle(s.profile, os.time(), true) -- LastTick a jour : pas de double production au retour
 	return ProfileStore.save(player.UserId, s.profile, releaseLock)
 end
 
@@ -745,6 +787,7 @@ local function startSession(player)
 		task.delay(3, msg, player, "Sauvegarde indisponible (" .. tostring(status) .. ") : ta progression de cette partie ne sera pas enregistrée.")
 	end
 	s.profile = profile
+	Civilization.ensure(profile)
 	-- Revenus hors ligne, une seule fois par chargement (LastSeen est avance aussitot)
 	if status == "loaded" then
 		local away = math.clamp(os.time() - (profile.LastSeen or os.time()), 0, E.OfflineMaxSeconds)
@@ -754,6 +797,15 @@ local function startSession(player)
 			addCoins(s, gain)
 			task.delay(3, msg, player, ("Pendant ton absence (%d min), ta ville a gagné %d coquillages."):format(math.floor(away / 60), gain))
 		end
+		-- P4 : production de la civilisation pendant l'absence (plafond 8 h, sans evenement, une seule fois : LastTick avance)
+		local gains, dt = Civilization.settle(profile, os.time(), false)
+		local parts = {}
+		for _, r in ipairs(CC.ResourceOrder) do
+			if (gains[r] or 0) >= 1 then table.insert(parts, math.floor(gains[r]) .. " " .. CC.Resources[r].Label:lower()) end
+		end
+		if #parts > 0 then task.delay(5.6, msg, player, ("Tes habitants ont produit en %d min : %s."):format(math.floor(dt / 60), table.concat(parts, ", "))) end
+	else
+		profile.Civ.LastTick = os.time()
 	end
 	claimPlot(s)
 	Progression.fillMissions(profile, function(bait) return City.baitUnlocked(profile, bait) end)
@@ -802,10 +854,23 @@ end)
 
 -- Revenus de la ville, temps de jeu et sauvegarde automatique
 task.spawn(function()
-	local sinceSave = 0
+	local sinceSave, sinceCiv = 0, 0
 	while true do
 		task.wait(E.TickSeconds)
 		sinceSave += E.TickSeconds
+		sinceCiv += E.TickSeconds
+		if sinceCiv >= CC.TickSeconds then
+			sinceCiv = 0
+			for player, s in pairs(sessions) do
+				if s.profile and not s.gone then
+					local now = os.time()
+					Civilization.settle(s.profile, now, true)
+					local ev = Civilization.maybeEvent(s.profile, now)
+					if ev and player.Parent then msg(player, ev) end
+					if player.Parent then sendProfile(player) end
+				end
+			end
+		end
 		for player, s in pairs(sessions) do
 			if s.profile and not s.gone then
 				local rate = City.ratePerSecond(s.profile)
@@ -845,6 +910,7 @@ if RunService:IsStudio() then
 			local old = endSession(player)
 			if old and a1 and old.profile then
 				old.profile.LastSeen = os.time() - tonumber(a1)
+				old.profile.Civ.LastTick = os.time() - tonumber(a1)
 				ProfileStore.save(player.UserId, old.profile, true)
 			end
 			startSession(player)
@@ -883,6 +949,25 @@ if RunService:IsStudio() then
 			ProfileStore.writeRaw(player.UserId, a1)
 			startSession(player)
 			return "migre"
+		elseif cmd == "res" then -- ressources : a1 = table { Food = n, ... }
+			for k, v in pairs(a1 or {}) do s.profile.Civ.Res[k] = v end
+			sendProfile(player)
+			return HttpService:JSONEncode(s.profile.Civ.Res)
+		elseif cmd == "event" then -- evenement impose : a1 = Id
+			return Civilization.maybeEvent(s.profile, os.time(), nil, a1)
+		elseif cmd == "civ" then
+			return HttpService:JSONEncode(Civilization.summary(s.profile))
+		elseif cmd == "age" then -- saute les conditions (tests)
+			s.profile.Civ.Age = tonumber(a1) or 1
+			sendProfile(player)
+			return s.profile.Civ.Age
+		elseif cmd == "work" then -- ajoute a1 secondes de travail a chaque habitant installe
+			for id in pairs(City.installedIndex(s.profile)) do
+				local f = s.profile.Humans[id]
+				f.WorkSeconds = (f.WorkSeconds or 0) + (tonumber(a1) or 0)
+			end
+			sendProfile(player)
+			return "ok"
 		elseif cmd == "profile" then
 			return HttpService:JSONEncode(s.profile)
 		elseif cmd == "fill" then -- remplit la ville de a1 habitants aleatoires (test de charge 30 habitants)

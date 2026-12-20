@@ -8,7 +8,7 @@ local HttpService = game:GetService("HttpService")
 local Progression = require(script.Parent:WaitForChild("Progression"))
 
 local ProfileStore = {}
-ProfileStore.Version = 2
+ProfileStore.Version = 3
 ProfileStore.LockSeconds = 120
 local STORE_NAME = RunService:IsStudio() and "FAH_Profiles_Test" or "FAH_Profiles_v1" -- donnees de test isolees
 local serverId = game.JobId ~= "" and game.JobId or ("studio-" .. HttpService:GenerateGUID(false))
@@ -53,6 +53,7 @@ function ProfileStore.newProfile()
 		FirstPurchaseSeconds = nil,
 		LastSeen = os.time(),
 		LastRate = 0, -- revenu par seconde au dernier enregistrement (revenus hors ligne)
+		-- P4 : Civ (age, ressources, batiments, technologies, fabrications, evenements) est cree par Civilization.ensure
 	}
 end
 
@@ -75,6 +76,11 @@ local function migrate(p)
 		p.Coins = tonumber(p.Coins) or 0
 		Progression.addXP(p, 20 * p.Stats.Captures)
 		p.Version = 2
+	end
+	if p.Version < 3 then
+		-- v2 (P3) -> v3 (P4) : ajout de la civilisation (age 1, ressources a zero, LastTick = maintenant :
+		-- aucune production retroactive). Ville, habitants, captures et equipement restent intacts.
+		p.Version = 3
 	end
 	for k, v in pairs(fresh) do
 		if p[k] == nil then p[k] = v end

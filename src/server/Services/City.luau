@@ -1,4 +1,4 @@
--- Fish a Human! P2 · ville sous cloche (C01-C03) : regles (places, batiments, revenus) et rendu provisoire en blocs.
+-- Fish a Human! P2-P4 · ville sous cloche (C01-C03) : regles (places, batiments, revenus) et rendu provisoire en blocs.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("FishAHuman")
 local Config = require(shared:WaitForChild("Config"))
@@ -91,7 +91,11 @@ function City.ratePerSecond(profile)
 		perMinute += Catalog.Economy.BasePerMinute * HumanFactory.multiplier(profile.Humans[id])
 	end
 	for _, b in ipairs(City.buildings(profile)) do
-		if b.active then perMinute += b.def.PerMinute * b.mult end
+		if b.active then
+			-- P4 : niveau du batiment (+30 % par niveau au-dela du premier)
+			local lvl = profile.Civ and profile.Civ.Levels and profile.Civ.Levels[b.def.Id] or 1
+			perMinute += b.def.PerMinute * b.mult * (1 + 0.3 * (lvl - 1))
+		end
 	end
 	return perMinute / 60
 end

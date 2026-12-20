@@ -1,4 +1,4 @@
--- Fish a Human! P3 · client : camera, visee, appats, bouton Tirer, jauge de tension.
+-- Fish a Human! P4 · client : camera, visee, appats, bouton Tirer, jauge de tension.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -65,7 +65,7 @@ specialLabel.Activated:Connect(function() RequestRemote:FireServer("equipSpecial
 
 -- Tirer
 local pull = make("TextButton", {
-	Size = UDim2.fromOffset(110, 110), Position = UDim2.new(1, -124, 1, -120), Text = "TIRER", TextScaled = true,
+	Size = UDim2.fromOffset(100, 100), Position = UDim2.new(1, -114, 1, -106), Text = "TIRER", TextScaled = true,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(255, 130, 30), TextColor3 = Color3.new(1, 1, 1),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, pull)
@@ -73,7 +73,7 @@ local function hold(v) HoldRemote:FireServer(v) end
 
 -- Lacher (abandon de la ligne), visible seulement pendant une tentative
 local letGo = make("TextButton", {
-	Size = UDim2.fromOffset(100, 44), Position = UDim2.new(1, -234, 1, -64), Text = "LÂCHER", TextScaled = true, Visible = false,
+	Size = UDim2.fromOffset(100, 44), Position = UDim2.new(1, -224, 1, -60), Text = "LÂCHER", TextScaled = true, Visible = false,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(90, 110, 130), TextColor3 = Color3.new(1, 1, 1),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 12) }, letGo)
@@ -90,7 +90,7 @@ make("UISizeConstraint", { MaxSize = Vector2.new(330, 34) }, domeLabel)
 local domeZ, domeX
 local viewDome = false
 local domeButton = make("TextButton", {
-	Name = "DomeButton", Size = UDim2.fromOffset(118, 30), Position = UDim2.new(1, -132, 0, 206), Text = "VOIR MA VILLE", TextScaled = true,
+	Name = "DomeButton", Size = UDim2.fromOffset(118, 28), Position = UDim2.new(1, -132, 0, 220), Text = "VOIR MA VILLE", TextScaled = true,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(120, 200, 230), TextColor3 = Color3.fromRGB(20, 40, 60),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeButton)
