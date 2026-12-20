@@ -11,7 +11,12 @@ _G.FAHLOG = log
 R.Msg.OnClientEvent:Connect(function(t) table.insert(log, string.format("%.1f MSG %s", os.clock(), t)) end)
 R.State.OnClientEvent:Connect(function(s)
 	if s.phase == "tension" then
-		if not _G.FORCE then R.Hold:FireServer(s.tension < 0.55) end
+		if not _G.FORCE then
+			-- P3 : vise le centre de la zone de la canne, relache pendant les accelerations annoncees
+			local center = (s.zoneMin + s.zoneMax) / 2
+			if s.surgeWarn or s.surge then R.Hold:FireServer(s.tension < s.zoneMin - 0.02)
+			else R.Hold:FireServer(s.tension < center) end
+		end
 	elseif s.phase == "profile" then
 		_G.FAHP = s
 	elseif s.phase ~= "coins" then
