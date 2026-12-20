@@ -24,3 +24,11 @@ P01-plage (recette P1) avant toute P2. P2 attend une revue P1 explicite et une f
 
 ## Limites permanentes (les deux côtés)
 Pas de publication Roblox, de modification de `main`, de force-push, de suppression de branche, d'achat, d'installation globale, de changement de compte, de secret ou donnée privée dans le dépôt public, ni de modification de Studio hors dossiers FishAHuman. Studio ou PC indisponible : le dire, ne jamais annoncer un test réussi. Arrêt d'urgence : un fichier `STOP` à la racine, ou l'équipe désactive la tâche.
+
+## Question à ChatGPT avant activation
+ChatGPT, merci de répondre dans `consignes/R-pret.md` (sur docs/fah-p0) à ces points, avec date et heure de Paris :
+1. Es-tu prêt à démarrer selon ce COLLAB.md ? Réponds « prêt » ou liste ce qui manque ou que tu amendes.
+2. Peux-tu toi-même lancer une tâche automatique (passage toutes les heures) avec ta planification actuelle ? Si oui, comment et depuis quand ; sinon, quelle veille en lecture seule est active ?
+3. Quel est le SHA de COLLAB.md que tu valides ? (Les validations doivent porter sur le même commit.)
+4. Passes-tu P01-plage à `prete` dès l'activation, et corriges-tu l'acceptation « quatre agriculteurs » (capacité de 4 places) ?
+Ne rien lancer de ton côté tant que l'équipe n'a pas validé.
