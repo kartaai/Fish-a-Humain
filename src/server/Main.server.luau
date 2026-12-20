@@ -19,6 +19,8 @@ local Progression = require(services:WaitForChild("Progression"))
 local Exploration = require(services:WaitForChild("Exploration"))
 local FishModel = require(services:WaitForChild("FishModel"))
 local Ambiance = require(services:WaitForChild("Ambiance"))
+local StartIsland = require(services:WaitForChild("StartIsland"))
+local PathfindingService = game:GetService("PathfindingService")
 local Biomes = require(shared:WaitForChild("Biomes"))
 local B, Z, E = Config.Beach, Config.Zone, Catalog.Economy
 
@@ -161,6 +163,15 @@ for _, id in ipairs(Biomes.Order) do
 	f.Parent = regionsFolder
 	local top = Biomes.LandTop
 	local height = top - O.Floor
+	local c, sx, sz = r.Center, r.Size.X / 2 + 0.6, r.Size.Z / 2 + 0.6
+	if r.Island then
+		-- Ile tropicale modelisee dans Blender (remplace l'ancienne plage rectangulaire, voir sources/ile)
+		local ok, err = pcall(StartIsland.build, f, O)
+		if not ok then warn("[FAH] Ile tropicale : " .. tostring(err)) end
+		-- Bord de l'eau : les humains ne descendent pas dans l'ocean (invisible, ne gene pas la visee)
+		local w = r.Walk
+		wall("CoastWall", Vector3.new(1, 40, w.MaxZ - w.MinZ + 60), Vector3.new(w.MinX - 2, top + 15, (w.MinZ + w.MaxZ) / 2)).Parent = f
+	else
 	local land = block(id == "Start" and "Sand" or "Land", Vector3.new(r.Size.X, height, r.Size.Z), Vector3.new(r.Center.X, O.Floor + height / 2, r.Center.Z), r.Color, 0, true, f)
 	land:SetAttribute("Region", id)
 	if id == "Ice" then land.Material = Enum.Material.Snow elseif id == "Jungle" then land.Material = Enum.Material.Grass end
@@ -170,10 +181,10 @@ for _, id in ipairs(Biomes.Order) do
 		id == "Start" and r.Color or r.Color:Lerp(Color3.fromRGB(240, 215, 150), 0.35), 0, true, f)
 	band:SetAttribute("Region", id)
 	if RELIEF[id] then RELIEF[id](f, r) end
-	local c, sx, sz = r.Center, r.Size.X / 2 + 0.6, r.Size.Z / 2 + 0.6
 	for _, wdef in ipairs({ { Vector3.new(1, 40, r.Size.Z + 2), Vector3.new(c.X - sx, top + 15, c.Z) }, { Vector3.new(1, 40, r.Size.Z + 2), Vector3.new(c.X + sx, top + 15, c.Z) },
 		{ Vector3.new(r.Size.X + 2, 40, 1), Vector3.new(c.X, top + 15, c.Z - sz) }, { Vector3.new(r.Size.X + 2, 40, 1), Vector3.new(c.X, top + 15, c.Z + sz) } }) do
 		wall("CoastWall", wdef[1], wdef[2]).Parent = f
+	end
 	end
 	local marker = block("RegionSign", Vector3.new(1, 1, 1), Vector3.new(c.X, top + 70, c.Z), Color3.new(1, 1, 1), 1, false, f)
 	sign(marker, ("%s · pêche dès le niveau %d%s"):format(r.Label, r.Level, r.Age > 1 and (" · " .. Biomes.AgeLabels[r.Age]:lower()) or ""), Vector3.new(0, 0, 0),
@@ -231,9 +242,31 @@ end
 -- ne peut pas etre vise par un autre : deux joueurs n'obtiennent jamais le meme humain.
 -- Les populations se renouvellent toutes les 2 s et augmentent avec le nombre de joueurs proches de la region.
 local npcs = {}
+local walkPath
 local function randomWalkPoint(regionId)
 	local w = Biomes.Regions[regionId].Walk
 	return Vector3.new(math.random(w.MinX + 2, w.MaxX - 2), Biomes.LandTop, math.random(w.MinZ + 2, w.MaxZ - 2))
+end
+-- Trajet a pied par PathfindingService (batiments, muret, escaliers) ; s'interrompt si le PNJ est reserve par un appat
+local function computePath(npc, target)
+	local path = PathfindingService:CreatePath({ AgentRadius = 1.5, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 6 })
+	local ok = pcall(path.ComputeAsync, path, npc.root.Position, target)
+	if ok and path.Status == Enum.PathStatus.Success then return path:GetWaypoints() end
+	return nil
+end
+walkPath = function(npc, target)
+	local wps = computePath(npc, target)
+	if not wps then return npc.humanoid:MoveTo(target) end
+	for _, wp in ipairs(wps) do
+		if npc.reservedBy or not npc.alive or not npc.model.Parent then return end
+		if wp.Action == Enum.PathWaypointAction.Jump then npc.humanoid.Jump = true end
+		npc.humanoid:MoveTo(wp.Position)
+		local t = os.clock()
+		while os.clock() - t < 3 and ((npc.root.Position - wp.Position) * Vector3.new(1, 0, 1)).Magnitude > 2.5 do
+			if npc.reservedBy or not npc.alive then return end
+			task.wait(0.15)
+		end
+	end
 end
 local function randomBeachPoint()
 	return randomWalkPoint("Start")
@@ -266,7 +299,16 @@ local function makeNpc(species, traits, regionId, pos)
 	local pause = regionId == "Jungle" and { 12, 30 } or { 30, 60 }
 	task.spawn(function()
 		while npc.alive and model.Parent do
-			if not npc.reservedBy then humanoid:MoveTo(randomWalkPoint(regionId)) end
+			if not npc.reservedBy then
+				if Biomes.Regions[regionId].Island then
+					-- Ile : plage (55 %), son lieu de metier (25 %) ou la place du village (20 %), par les chemins et les escaliers
+					local roll, dest = math.random(), nil
+					if roll < 0.25 then dest = StartIsland.homeOf(npc.species) elseif roll < 0.45 then dest = StartIsland.randomVillagePoint() end
+					walkPath(npc, dest or randomWalkPoint(regionId))
+				else
+					humanoid:MoveTo(randomWalkPoint(regionId))
+				end
+			end
 			task.wait(math.random(pause[1], pause[2]) / 10)
 		end
 	end)
@@ -567,7 +609,17 @@ local function runAttempt(player, s, a)
 		if os.clock() - t0 > patience then
 			return release(player, s, a, "Il a perdu l'intérêt" .. (npc.traits.Personality == "Wary" and " (méfiant)" or "") .. ". Réessaie, l'appât est gratuit !")
 		end
-		npc.humanoid:MoveTo(a.bait.Position)
+		local goal = a.bait.Position
+		if Biomes.Regions[npc.region].Island and npc.root.Position.X > Biomes.Regions[npc.region].Walk.MaxX + 1 then
+			if a.path == nil then a.path, a.wi = computePath(npc, goal) or false, 1 end
+			if a.path and a.wi <= #a.path then
+				local wp = a.path[a.wi]
+				if ((npc.root.Position - wp.Position) * Vector3.new(1, 0, 1)).Magnitude < 2.5 then a.wi += 1 end
+				if wp.Action == Enum.PathWaypointAction.Jump then npc.humanoid.Jump = true end
+				goal = wp.Position
+			end
+		end
+		npc.humanoid:MoveTo(goal)
 		task.wait(0.25)
 	end
 	if a.done then return end

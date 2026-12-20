@@ -325,7 +325,7 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 		end
 	end
 	for _, r in pairs(regions or {}) do
-		if r.Center and r.Size then
+		if r.Center and r.Size and not r.Island then -- l'ile tropicale a ses propres talus naturels
 			local c, hx, hz = r.Center, r.Size.X / 2, r.Size.Z / 2
 			cliffLine(Vector3.new(c.X - hx, 0, c.Z - hz), Vector3.new(c.X + hx, 0, c.Z - hz), Vector3.new(0, 0, -1), true)
 			cliffLine(Vector3.new(c.X - hx, 0, c.Z + hz), Vector3.new(c.X + hx, 0, c.Z + hz), Vector3.new(0, 0, 1), true)

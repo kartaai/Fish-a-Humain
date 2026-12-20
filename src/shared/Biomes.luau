@@ -17,9 +17,11 @@ Biomes.Order = { "Start", "Ice", "Jungle", "Metropolis", "Volcano" }
 Biomes.Regions = {
 	Start = {
 		Label = "Plage des débutants", Short = "Plage", Level = 1, Age = 1,
-		Center = Vector3.new(40, 0, 0), Size = Vector3.new(80, 0, 120), Color = Color3.fromRGB(240, 215, 150),
-		Walk = { MinX = 3, MaxX = 77, MinZ = -57, MaxZ = 57 },
-		Spots = { Vector3.new(-20, 8, -40), Vector3.new(-20, 8, 0), Vector3.new(-20, 8, 40) },
+		-- Ile tropicale (Blender, sources/ile) : plage a l'ouest (X 0..30), village derriere le muret, colline a l'est
+		Island = true,
+		Center = Vector3.new(75, 0, 0), Size = Vector3.new(164, 0, 208), Color = Color3.fromRGB(240, 215, 150),
+		Walk = { MinX = 8, MaxX = 28, MinZ = -60, MaxZ = 60 },
+		Spots = { Vector3.new(-26, 8, -45), Vector3.new(-26, 8, 0), Vector3.new(-26, 8, 45) },
 		Species = { "Farmer", "Cook", "Architect", "Worker", "Optician", "Scientist" }, PerSpecies = 2,
 		Rarity = { 70, 22, 7, 1 }, Mutation = nil,
 		Fight = {}, Reward = { Coins = 1, XP = 1 },

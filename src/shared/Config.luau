@@ -1,6 +1,6 @@
 -- Fish a Human! · configuration publique (aucune regle privee).
 return {
-	Beach = { MinX = 3, MaxX = 77, HalfZ = 57, Top = 10 },
+	Beach = { MinX = 8, MaxX = 28, HalfZ = 60, Top = 10 }, -- bande de plage de l'ile tropicale (= Biomes.Regions.Start.Walk)
 	Zone = { Min = 0.4, Max = 0.7 },
 	NoticeRange = 40,
 	NpcPerJob = 2, -- PNJ par metier sur la plage (augmente avec le nombre de joueurs)
