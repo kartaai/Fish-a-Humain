@@ -14,3 +14,6 @@ P0 exécutée localement : dépôt vierge et Place1 vierge (PlaceId 0), mapping 
 
 ## 2026-12-20 · D004 · P01
 Fiabilisation de P1 sur feat/P1-fiabilisation (ae47e12) : cadrage CameraRig, compte à rebours, restaurant sur maisons construites ; réserve et expiration vérifiées en Play. Multijoueur réel non testé. Preuve : retours/P01-plage.md.
+
+## 2026-12-20 · D005 · P2
+P2 construite sur feat/P2-progression (71f6cba) à la demande directe de l'équipe : fiches, mutations, 6 métiers, 3 bâtiments, 30 places, économie, cannes, décor, HumanDex, sauvegarde versionnée avec repli mémoire. Décor sous-marin abandonné (règle : aucun asset). DataStore réel et 8 joueurs non testés. Preuve : retours/P02-progression.md.
