@@ -431,7 +431,8 @@ local function runAttempt(player, s, a)
 		local warning = now >= nextSurge - diff.SurgeWarn and now < nextSurge
 		if now >= nextSurge + diff.SurgeLength then nextSurge = now + diff.SurgeEvery * rng:NextNumber(0.6, 1.4) end
 		local pull = math.min(Rules.MaxPull, diff.Pull * (stage == "resist" and 1.8 or stage == "tired" and 0.3 or 1)) * (assisted and 0.5 or 1)
-		tension += ((s.holding and Rules.Reel or -Rules.Relax) + pull + (surging and diff.SurgeForce or 0)) * dt
+		local surge = surging and math.max(0, math.min(diff.SurgeForce, Rules.MaxPullSurge - pull)) or 0
+		tension += ((s.holding and Rules.Reel or -Rules.Relax) + pull + surge) * dt
 		tension = math.clamp(tension, 0, 1)
 		local inZ = tension >= zMin and tension <= zMax
 		local g = gain * (stage == "tired" and 1.6 or 1)

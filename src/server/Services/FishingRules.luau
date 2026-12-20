@@ -6,7 +6,8 @@ local Catalog = require(shared:WaitForChild("Catalog"))
 local FC = require(shared:WaitForChild("FishingCatalog"))
 
 local Rules = {}
-Rules.MaxPull = 0.42 -- traction effective maximale : relacher fait toujours baisser la tension (0,45/s)
+Rules.MaxPull = 0.3 -- traction maximale : relacher fait toujours baisser la tension d'au moins 0,15/s
+Rules.MaxPullSurge = 0.65 -- traction + acceleration : en relachant, la tension monte au plus de 0,2/s pendant 1,2 s
 Rules.Reel, Rules.Relax = 0.55, 0.45
 
 -- Effets chiffres d'une canne
