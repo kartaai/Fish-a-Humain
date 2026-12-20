@@ -1,11 +1,10 @@
--- Fish a Human! P4 · client : camera, visee, appats, bouton Tirer, jauge de tension.
+-- Fish a Human! P4 + monde oceanique · client : nage (camera Roblox), voyage rapide, visee, appats, bouton Tirer, jauge de tension.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Config"))
 local FC = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("FishingCatalog"))
-local CameraRig = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("CameraRig"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local CastRemote, HoldRemote, BaitRemote = remotes:WaitForChild("Cast"), remotes:WaitForChild("Hold"), remotes:WaitForChild("Bait")
 local StateRemote, MsgRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Msg")
@@ -65,7 +64,7 @@ specialLabel.Activated:Connect(function() RequestRemote:FireServer("equipSpecial
 
 -- Tirer
 local pull = make("TextButton", {
-	Size = UDim2.fromOffset(100, 100), Position = UDim2.new(1, -114, 1, -106), Text = "TIRER", TextScaled = true,
+	Size = UDim2.fromOffset(100, 100), Position = UDim2.new(1, -114, 1, -106), Text = "TIRER", TextScaled = true, Visible = false,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(255, 130, 30), TextColor3 = Color3.new(1, 1, 1),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, pull)
@@ -94,9 +93,36 @@ local domeButton = make("TextButton", {
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(120, 200, 230), TextColor3 = Color3.fromRGB(20, 40, 60),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeButton)
-domeButton.Activated:Connect(function()
-	viewDome = not viewDome and domeZ ~= nil
-	domeButton.Text = viewDome and "VOIR LA PLAGE" or "VOIR MA VILLE"
+domeButton.Text = "MA VILLE"
+domeButton.Activated:Connect(function() RequestRemote:FireServer("travel", "city") end)
+-- Voyage rapide vers la zone de peche (la nage libre reste possible partout)
+local fishButton = make("TextButton", {
+	Name = "FishButton", Size = UDim2.fromOffset(118, 28), Position = UDim2.new(1, -132, 0, 252), Text = "ZONE DE PÊCHE", TextScaled = true,
+	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(255, 170, 80), TextColor3 = Color3.fromRGB(60, 30, 0),
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, fishButton)
+fishButton.Activated:Connect(function() RequestRemote:FireServer("travel", "fishing") end)
+-- Indication de zone : peut-on lancer ici ?
+local zoneHint = make("TextLabel", {
+	Name = "ZoneHint", Size = UDim2.fromOffset(330, 24), Position = UDim2.new(0.5, -165, 0, 64), BackgroundColor3 = Color3.fromRGB(20, 60, 90), BackgroundTransparency = 0.4,
+	TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "",
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 8) }, zoneHint)
+local busy = false
+local O, FZ = Config.Ocean, Config.FishingZone
+RunService.Heartbeat:Connect(function()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local p = root.Position
+	local inZone = p.X >= FZ.MinX and p.X <= FZ.MaxX and math.abs(p.Z) <= FZ.HalfZ and p.Y >= O.Surface - FZ.Depth
+	zoneHint.Visible = not busy
+	if inZone then
+		zoneHint.Text, zoneHint.TextColor3 = "Zone de pêche : touche un humain sur la plage", Color3.fromRGB(150, 255, 170)
+	elseif p.Y < O.Surface - 30 then
+		zoneHint.Text, zoneHint.TextColor3 = ("Profondeur %d m · nage vers la surface pour pêcher"):format(math.floor(O.Surface - p.Y)), Color3.fromRGB(180, 220, 255)
+	else
+		zoneHint.Text, zoneHint.TextColor3 = "Rejoins les bouées orange devant la plage pour pêcher", Color3.new(1, 1, 1)
+	end
 end)
 pull.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then hold(true) end
@@ -104,16 +130,23 @@ end)
 pull.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then hold(false) end
 end)
+-- Lancer : un toucher ou clic bref (un glissement fait tourner la camera et ne lance rien)
+local pressAt, pressPos
 UserInputService.InputBegan:Connect(function(input, processed)
-	if input.KeyCode == Enum.KeyCode.Space then hold(true) return end
+	if input.KeyCode == Enum.KeyCode.Space and pull.Visible then hold(true) return end -- sinon : la barre d'espace fait monter le poisson
 	if input.KeyCode == Enum.KeyCode.X and not processed then AbandonRemote:FireServer() return end
 	if processed then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		pressAt, pressPos = os.clock(), Vector2.new(input.Position.X, input.Position.Y)
+	end
+end)
+local function tryCast(input)
+	do
 		local pos = input.Position
 		local ray = camera:ViewportPointToRay(pos.X, pos.Y)
 		local params = RaycastParams.new()
 		params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { sand }
-		local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
 		if hit then
 			-- Toucher le rebord ou le bout du sable vise le point de plage le plus proche (evite un « Hors zone » injuste)
 			local B = Config.Beach
@@ -121,9 +154,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			CastRemote:FireServer(Vector3.new(math.clamp(p.X, B.MinX + 0.5, B.MaxX - 0.5), B.Top, math.clamp(p.Z, -B.HalfZ + 0.5, B.HalfZ - 0.5)))
 		end
 	end
-end)
+end
 UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.Space then hold(false) end
+	if input.KeyCode == Enum.KeyCode.Space then hold(false) return end
+	if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and pressAt then
+		local tap = os.clock() - pressAt < 0.45 and (Vector2.new(input.Position.X, input.Position.Y) - pressPos).Magnitude < 14
+		pressAt = nil
+		if tap then tryCast(input) end
+	end
 end)
 
 -- Jauge
@@ -165,8 +203,10 @@ StateRemote.OnClientEvent:Connect(function(s)
 		end
 		return
 	end
-	local busy = s.phase == "approach" or s.phase == "examine" or s.phase == "tension"
+	busy = s.phase == "approach" or s.phase == "examine" or s.phase == "tension"
 	letGo.Visible = busy
+	domeButton.Visible, fishButton.Visible = not busy, not busy
+	pull.Visible = s.phase == "tension"
 	local on = s.phase == "tension"
 	bar.Visible, progBack.Visible, timerLabel.Visible, stageLabel.Visible = on, on, on, on
 	for _, b in pairs(baitButtons) do b.Visible = not busy end -- la jauge et LACHER prennent leur place sur petit ecran
@@ -195,25 +235,5 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 end)
 
--- Camera : cadrage calcule par CameraRig (poisson, cloche et appat toujours visibles)
-local smoothCF
-RunService:BindToRenderStep("FAHCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local pos = root and root.Position or Vector3.new(-22, 10, 0)
-	local vp = camera.ViewportSize
-	camera.CameraType = Enum.CameraType.Scriptable
-	if viewDome and domeZ then
-		-- Vue de sa ville, depuis le large et au-dessus
-		local c = Vector3.new(domeX, 0, domeZ)
-		camera.FieldOfView = 70
-		camera.CFrame = CFrame.lookAt(c + Vector3.new(-62, 70, 0), c)
-		smoothCF = nil
-		return
-	end
-	local bait = workspace.FAH_World:FindFirstChild("Bait")
-	local domePos = nil -- P2 : la ville est hors de l'etang, le cadrage de peche ne la vise plus
-	local cf, fov = CameraRig.compute(pos, domePos, vp.X / math.max(vp.Y, 1), bait and bait.Position or nil)
-	smoothCF = smoothCF and smoothCF:Lerp(cf, math.min(1, dt * 6)) or cf
-	camera.FieldOfView = fov
-	camera.CFrame = smoothCF
-end)
+-- Camera : camera Roblox standard qui suit le poisson (souris, glissement tactile, stick droit de manette)
+camera.CameraType = Enum.CameraType.Custom
