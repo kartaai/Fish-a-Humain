@@ -1,17 +1,18 @@
--- Fish a Human! P4 + monde oceanique · client : nage (camera Roblox), voyage rapide, visee, appats, bouton Tirer, jauge de tension.
+-- Fish a Human! P5 · client : nage (camera Roblox), voyage rapide, visee sur les cinq regions, appats, bouton Tirer, jauge de tension.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Config"))
 local FC = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("FishingCatalog"))
+local Biomes = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Biomes"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local CastRemote, HoldRemote, BaitRemote = remotes:WaitForChild("Cast"), remotes:WaitForChild("Hold"), remotes:WaitForChild("Bait")
 local StateRemote, MsgRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Msg")
 local AbandonRemote = remotes:WaitForChild("Abandon")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
-local sand = workspace:WaitForChild("FAH_World"):WaitForChild("Sand")
+local regionsFolder = workspace:WaitForChild("FAH_World"):WaitForChild("Regions")
 
 local function make(class, props, parent)
 	local o = Instance.new(class)
@@ -89,7 +90,7 @@ make("UISizeConstraint", { MaxSize = Vector2.new(330, 34) }, domeLabel)
 local domeZ, domeX
 local viewDome = false
 local domeButton = make("TextButton", {
-	Name = "DomeButton", Size = UDim2.fromOffset(118, 28), Position = UDim2.new(1, -132, 0, 220), Text = "VOIR MA VILLE", TextScaled = true,
+	Name = "DomeButton", Size = UDim2.fromOffset(118, 24), Position = UDim2.new(1, -132, 0, 224), Text = "VOIR MA VILLE", TextScaled = true,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(120, 200, 230), TextColor3 = Color3.fromRGB(20, 40, 60),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeButton)
@@ -97,31 +98,56 @@ domeButton.Text = "MA VILLE"
 domeButton.Activated:Connect(function() RequestRemote:FireServer("travel", "city") end)
 -- Voyage rapide vers la zone de peche (la nage libre reste possible partout)
 local fishButton = make("TextButton", {
-	Name = "FishButton", Size = UDim2.fromOffset(118, 28), Position = UDim2.new(1, -132, 0, 252), Text = "ZONE DE PÊCHE", TextScaled = true,
+	Name = "FishButton", Size = UDim2.fromOffset(118, 24), Position = UDim2.new(1, -132, 0, 250), Text = "PLAGE", TextScaled = true,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(255, 170, 80), TextColor3 = Color3.fromRGB(60, 30, 0),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, fishButton)
-fishButton.Activated:Connect(function() RequestRemote:FireServer("travel", "fishing") end)
+fishButton.Activated:Connect(function() RequestRemote:FireServer("travel", "Start") end)
 -- Indication de zone : peut-on lancer ici ?
 local zoneHint = make("TextLabel", {
-	Name = "ZoneHint", Size = UDim2.fromOffset(330, 24), Position = UDim2.new(0.5, -165, 0, 64), BackgroundColor3 = Color3.fromRGB(20, 60, 90), BackgroundTransparency = 0.4,
+	Name = "ZoneHint", Size = UDim2.fromOffset(340, 24), Position = UDim2.new(0.5, -170, 1, -34), BackgroundColor3 = Color3.fromRGB(20, 60, 90), BackgroundTransparency = 0.4,
 	TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "",
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, zoneHint)
 local busy = false
-local O, FZ = Config.Ocean, Config.FishingZone
+local O = Config.Ocean
+local lastProfile
+-- Orientation de la camera vers une cible (arrivee a un point de peche, voyage rapide)
+local function faceTo(target)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or player:GetAttribute("FAHObserve") then return end
+	local flat = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
+	if flat.Magnitude < 1 then return end
+	local eye = root.Position - flat.Unit * 16 + Vector3.new(0, 7, 0)
+	camera.CFrame = CFrame.lookAt(eye, target)
+end
+local lastSpot
 RunService.Heartbeat:Connect(function()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	local p = root.Position
-	local inZone = p.X >= FZ.MinX and p.X <= FZ.MaxX and math.abs(p.Z) <= FZ.HalfZ and p.Y >= O.Surface - FZ.Depth
+	local regionId, spotIndex = Biomes.spotAt(p)
 	zoneHint.Visible = not busy
-	if inZone then
-		zoneHint.Text, zoneHint.TextColor3 = "Zone de pêche : touche un humain sur la plage", Color3.fromRGB(150, 255, 170)
-	elseif p.Y < O.Surface - 30 then
-		zoneHint.Text, zoneHint.TextColor3 = ("Profondeur %d m · nage vers la surface pour pêcher"):format(math.floor(O.Surface - p.Y)), Color3.fromRGB(180, 220, 255)
+	if regionId then
+		local key = regionId .. spotIndex
+		if key ~= lastSpot then faceTo(Biomes.walkCenter(regionId)) end -- arrivee a la nage : regarder les humains
+		lastSpot = key
+		local info
+		for _, r in ipairs(lastProfile and lastProfile.explore and lastProfile.explore.Regions or {}) do
+			if r.Id == regionId then info = r end
+		end
+		if info and not info.CanFish then
+			zoneHint.Text, zoneHint.TextColor3 = "Pêche verrouillée ici : " .. info.Conditions, Color3.fromRGB(255, 160, 140)
+		else
+			zoneHint.Text, zoneHint.TextColor3 = Biomes.Regions[regionId].Label .. " : touche un humain sur le rivage", Color3.fromRGB(150, 255, 170)
+		end
 	else
-		zoneHint.Text, zoneHint.TextColor3 = "Rejoins les bouées orange devant la plage pour pêcher", Color3.new(1, 1, 1)
+		lastSpot = nil
+		if p.Y < O.Surface - 30 then
+			zoneHint.Text, zoneHint.TextColor3 = ("Profondeur %d m · nage vers la surface pour pêcher"):format(math.floor(O.Surface - p.Y)), Color3.fromRGB(180, 220, 255)
+		else
+			zoneHint.Text, zoneHint.TextColor3 = "Rejoins une bouée orange (point de pêche) pour pêcher", Color3.new(1, 1, 1)
+		end
 	end
 end)
 pull.InputBegan:Connect(function(input)
@@ -141,17 +167,17 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 local function tryCast(input)
+	if player:GetAttribute("FAHObserve") then return end -- observation de la ville : pas de lancer
 	do
 		local pos = input.Position
 		local ray = camera:ViewportPointToRay(pos.X, pos.Y)
 		local params = RaycastParams.new()
-		params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { sand }
+		params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { regionsFolder }
 		local hit = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
-		if hit then
-			-- Toucher le rebord ou le bout du sable vise le point de plage le plus proche (evite un « Hors zone » injuste)
-			local B = Config.Beach
-			local p = hit.Position
-			CastRemote:FireServer(Vector3.new(math.clamp(p.X, B.MinX + 0.5, B.MaxX - 0.5), B.Top, math.clamp(p.Z, -B.HalfZ + 0.5, B.HalfZ - 0.5)))
+		local regionId = hit and hit.Instance.Parent and Biomes.Regions[hit.Instance.Parent.Name] and hit.Instance.Parent.Name
+		if regionId then
+			-- Toucher le relief ou le rebord vise le point le plus proche de la bande habitee (le serveur revalide)
+			CastRemote:FireServer(Biomes.clampToWalk(regionId, hit.Position))
 		end
 	end
 end
@@ -175,10 +201,12 @@ make("Frame", { Size = UDim2.fromScale(0.1, 1), Position = UDim2.fromScale(0.9, 
 local cursor = make("Frame", { Size = UDim2.new(0, 6, 1.4, 0), AnchorPoint = Vector2.new(0.5, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, bar)
 local timerLabel = make("TextLabel", { Size = UDim2.fromOffset(120, 22), Position = UDim2.new(0.5, 60, 1, -150), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "", Visible = false }, gui)
 local progBack = make("Frame", { Size = UDim2.fromOffset(360, 12), Position = UDim2.new(0.5, -180, 1, -80), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Visible = false }, gui)
-local lastProfile
 local progFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 210, 50), BorderSizePixel = 0 }, progBack)
 StateRemote.OnClientEvent:Connect(function(s)
-	if s.phase == "profile" then
+	if s.phase == "face" then
+		faceTo(s.target)
+		return
+	elseif s.phase == "profile" then
 		domeZ, domeX = s.plotZ, s.plotX
 		if not domeZ and viewDome then
 			viewDome = false
@@ -193,7 +221,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 				if cdef.Id == s.special then special = cdef end
 			end
 			specialLabel.Visible = special ~= nil
-			if special then specialLabel.Text = ("Spécial : %s ×%d  ✕"):format(FC.Consumables[special.Id].Label, special.Count) end
+			if special then specialLabel.Text = ("Spécial : %s ×%d (retirer)"):format(FC.Consumables[special.Id].Label, special.Count) end
 			if special then currentBait = nil paintBaits() end
 			return
 	elseif s.phase == "coins" then

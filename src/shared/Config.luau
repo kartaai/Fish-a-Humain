@@ -9,8 +9,7 @@ return {
 	-- Ocean partage (un seul monde) : eau Terrain de Floor a Surface, limites horizontales.
 	-- Surface et Floor sont des multiples de 4 (grille des voxels Terrain).
 	Ocean = { Surface = 8, Floor = -168, MinX = -700, MaxX = 540, MinZ = -580, MaxZ = 580 },
-	-- Zone de peche de la plage de depart : eau devant le sable, pres de la surface (bouees orange).
-	FishingZone = { MinX = -75, MaxX = 3, HalfZ = 80, Depth = 10 },
+	-- P5 : regions, points de peche et populations : voir Biomes.luau (catalogue commun).
 	-- Douze parcelles (terrariums) sur le fond, dans la commune sous-marine. La ville appartient au profil,
 	-- pas a la parcelle : un joueur recoit une parcelle libre a son arrivee, elle se libere a son depart.
 	Plots = {
@@ -19,15 +18,6 @@ return {
 		Vector3.new(-560, -168, 150), Vector3.new(-410, -168, 150), Vector3.new(-260, -168, 150), Vector3.new(-110, -168, 150),
 	},
 	TerrariumRadius = 52,
-	-- Regions emergees du meme ocean. Seule la plage de depart est peuplee et pechable ; les autres sont
-	-- des emplacements reserves aux biomes de P5 (visibles et atteignables a la nage, peche verrouillee).
-	Regions = {
-		{ Id = "Start", Label = "Plage du départ", Center = Vector3.new(40, 0, 0), Size = Vector3.new(80, 0, 120), Color = Color3.fromRGB(240, 215, 150), Fishable = true },
-		{ Id = "Ice", Label = "Côte glacée", Center = Vector3.new(260, 0, -420), Size = Vector3.new(150, 0, 110), Color = Color3.fromRGB(215, 240, 255), Phase = "P5" },
-		{ Id = "Jungle", Label = "Jungle mystérieuse", Center = Vector3.new(260, 0, 420), Size = Vector3.new(150, 0, 110), Color = Color3.fromRGB(70, 150, 70), Phase = "P5" },
-		{ Id = "Metropolis", Label = "Métropole futuriste", Center = Vector3.new(440, 0, 60), Size = Vector3.new(120, 0, 160), Color = Color3.fromRGB(150, 160, 190), Phase = "P5" },
-		{ Id = "Volcano", Label = "Île volcanique", Center = Vector3.new(-330, 0, 440), Size = Vector3.new(130, 0, 110), Color = Color3.fromRGB(90, 60, 55), Phase = "P5" },
-	},
 	SwimSpeed = 30,
 	JobOrder = { "Farmer", "Cook", "Architect", "Worker", "Optician", "Scientist" },
 	Jobs = {

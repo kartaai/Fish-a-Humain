@@ -37,7 +37,7 @@ Civ.Work = {
 -- Efficacite = rarete x mutation x aptitude x experience. Les ecarts restent moderes :
 -- un commun experimente (niveau 6, x1,4) vaut un legendaire debutant (x1,5).
 Civ.RarityEff = { Common = 1, Rare = 1.15, Epic = 1.3, Legendary = 1.5 }
-Civ.MutationEff = { None = 1, Golden = 1.1, Giant = 1.2, Rainbow = 1.25 }
+Civ.MutationEff = { None = 1, Golden = 1.1, Giant = 1.2, Rainbow = 1.25, Frost = 1.2, Wild = 1.2, Cyber = 1.25, Magma = 1.3 }
 Civ.WorkLevelMax = 10
 Civ.WorkLevelBonus = 0.08 -- par niveau au-dela du premier
 -- Niveau atteint apres 15 x (L-1)^2 minutes de travail (15 min -> 2, 1 h -> 3, 2 h 15 -> 4...)

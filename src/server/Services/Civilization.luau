@@ -7,8 +7,25 @@ local Catalog = require(shared:WaitForChild("Catalog"))
 local CC = require(shared:WaitForChild("CivCatalog"))
 local FC = require(shared:WaitForChild("FishingCatalog"))
 local City = require(script.Parent:WaitForChild("City"))
+local Biomes = require(shared:WaitForChild("Biomes"))
 
 local Civilization = {}
+
+-- P5 : bonus des specialisations et des secrets installes (cumul plafonne par Biomes.SpecCap).
+-- Un habitant commun experimente reste utile : ces bonus multiplient la production de toute la ville
+-- mais ne remplacent pas le travail de base, qui depend de la rarete, de l'experience et de l'aptitude.
+function Civilization.specBonus(profile)
+	local sum = {}
+	for id in pairs(City.installedIndex(profile)) do
+		local f = profile.Humans[id]
+		local def = f and Biomes.species(f.Secret or f.Spec or "")
+		if def and def.Civ then
+			for k, v in pairs(def.Civ) do sum[k] = (sum[k] or 0) + v end
+		end
+	end
+	for k, v in pairs(sum) do sum[k] = math.min(Biomes.SpecCap[k] or 0.3, v) end
+	return sum
+end
 
 -- ===== Donnees =====
 function Civilization.newCiv(now)
@@ -129,6 +146,9 @@ function Civilization.rates(profile, now, withEvents)
 		if profile.Civ.Techs[id] and def.Boost then
 			for r, v in pairs(def.Boost) do mult[r] += v end
 		end
+	end
+	for r, v in pairs(Civilization.specBonus(profile)) do
+		if mult[r] then mult[r] += v end
 	end
 	for _, bid in ipairs(CC.BuildingOrder) do
 		local def = CC.Buildings[bid]
@@ -323,6 +343,7 @@ function Civilization.craftSeconds(profile, rid)
 	local _, byJob = Civilization.workers(profile)
 	local cut = 0.1 * (Civilization.level(profile, "BaitFactory") - 1)
 		+ math.min(0.3, (byJob.Cook or 0) * CC.Work.Cook.CraftSpeed) + techSum(profile, "CraftSpeed")
+		+ (Civilization.specBonus(profile).CraftSpeed or 0)
 	return math.max(15, math.floor(def.Seconds * (1 - math.min(0.7, cut))))
 end
 
@@ -492,7 +513,10 @@ function Civilization.summary(profile, now)
 		local f = profile.Humans[id]
 		local lvl = CC.workLevel(f.WorkSeconds)
 		local w = CC.Work[f.Job]
-		table.insert(people, { Id = id, Job = f.Job, Rarity = f.Rarity, Mutation = f.Mutation, Level = lvl,
+		local sp = Biomes.species(f.Secret or f.Spec or "")
+		local mut = Catalog.find(Catalog.Mutations, f.Mutation)
+		table.insert(people, { Id = id, Job = f.Job, Rarity = f.Rarity, Mutation = f.Mutation, MutationLabel = mut and mut.Label or f.Mutation, Level = lvl,
+			Name = sp and sp.Label or nil, SpecText = sp and sp.CivText or nil,
 			Eff = math.floor(Civilization.efficiency(profile, f) * 100) / 100,
 			Contribution = math.floor(CC.BasePerMinute * w.Base * Civilization.efficiency(profile, f) * 10) / 10, Resource = w.Resource,
 			NextIn = lvl < CC.WorkLevelMax and math.max(0, math.ceil((CC.workLevelSeconds(lvl + 1) - (f.WorkSeconds or 0)) / 60)) or nil })
@@ -503,6 +527,7 @@ function Civilization.summary(profile, now)
 		Workers = workers, Buildings = buildings, Techs = techs, Recipes = recipes, Crafts = crafts, CraftSlots = Civilization.craftSlots(profile),
 		Events = events, People = people, Next = Civilization.ageStatus(profile),
 		Fishing = { Notice = Civilization.noticeBonus(profile), LineTime = Civilization.lineTime(profile), Luck = Civilization.luck(profile) },
+		SpecBonus = Civilization.specBonus(profile),
 	}
 end
 

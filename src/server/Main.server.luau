@@ -16,6 +16,8 @@ local Rules = require(services:WaitForChild("FishingRules"))
 local Civilization = require(services:WaitForChild("Civilization"))
 local CC = require(shared:WaitForChild("CivCatalog"))
 local Progression = require(services:WaitForChild("Progression"))
+local Exploration = require(services:WaitForChild("Exploration"))
+local Biomes = require(shared:WaitForChild("Biomes"))
 local B, Z, E = Config.Beach, Config.Zone, Catalog.Economy
 
 local remotes = Instance.new("Folder")
@@ -30,6 +32,7 @@ end
 local CastRemote, HoldRemote, BaitRemote = newRemote("Cast"), newRemote("Hold"), newRemote("Bait")
 local StateRemote, MsgRemote, AbandonRemote = newRemote("State"), newRemote("Msg"), newRemote("Abandon")
 local RequestRemote = newRemote("Request") -- actions de ville, boutique et HumanDex
+local SprintRemote = newRemote("Sprint") -- P5 : sprint de nage (endurance geree par le serveur)
 
 -- Monde (cree a l'execution, la place Studio reste intacte)
 local world = Instance.new("Folder")
@@ -49,7 +52,7 @@ local function block(name, size, pos, color, transparency, collide, parent, shap
 	return p
 end
 -- ===== Ocean partage (formes simples, construit au demarrage) =====
-local O, FZ = Config.Ocean, Config.FishingZone
+local O = Config.Ocean
 local function sign(part, text, offset, color, size)
 	local g = Instance.new("BillboardGui")
 	g.Size, g.StudsOffset, g.AlwaysOnTop, g.Adornee, g.MaxDistance = size or UDim2.fromOffset(260, 46), offset or Vector3.new(0, 6, 0), true, part, 900
@@ -61,7 +64,9 @@ local function sign(part, text, offset, color, size)
 	return l
 end
 local function wall(name, size, pos)
-	return block(name, size, pos, Color3.new(1, 1, 1), 1, true)
+	local p = block(name, size, pos, Color3.new(1, 1, 1), 1, true)
+	p.CanQuery = false -- invisible : bloque le poisson mais pas la visee
+	return p
 end
 -- Fond marin et eau : l'eau Terrain donne la nage native de Roblox (PC, mobile, manette)
 local terrain = workspace.Terrain
@@ -83,31 +88,101 @@ wall("OceanEdge", Vector3.new(2, h, O.MaxZ - O.MinZ), Vector3.new(O.MinX - 1, O.
 wall("OceanEdge", Vector3.new(2, h, O.MaxZ - O.MinZ), Vector3.new(O.MaxX + 1, O.Floor + h / 2, midZ))
 wall("OceanEdge", Vector3.new(O.MaxX - O.MinX, h, 2), Vector3.new(midX, O.Floor + h / 2, O.MinZ - 1))
 wall("OceanEdge", Vector3.new(O.MaxX - O.MinX, h, 2), Vector3.new(midX, O.Floor + h / 2, O.MaxZ + 1))
--- Regions emergees : colonne de terre du fond a la surface, murs invisibles au ras de l'eau (le poisson reste dans l'eau)
+-- ===== P5 : cinq regions emergees du meme ocean (catalogue commun Biomes) =====
+-- Chaque region : colonne de terre du fond a la surface, bande habitee face aux points de peche, relief en formes
+-- simples, murs invisibles au ras de la cote (le poisson reste dans l'eau), panneau et points de peche balises.
 local regionsFolder = Instance.new("Folder")
 regionsFolder.Name = "Regions"
 regionsFolder.Parent = world
-for _, r in ipairs(Config.Regions) do
-	local top = O.Surface + 2
+local function cyl(name, diameter, height, pos, color, parent, material)
+	local p = block(name, Vector3.new(height, diameter, diameter), pos, color, 0, true, parent, Enum.PartType.Cylinder)
+	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2)
+	if material then p.Material = material end
+	return p
+end
+local RELIEF = {
+	Ice = function(f, r)
+		local c = r.Center
+		local g = block("Glacier", Vector3.new(146, 12, 58), Vector3.new(c.X, 16, c.Z - 24), Color3.fromRGB(235, 245, 255), 0, true, f)
+		g.Material = Enum.Material.Ice
+		for _, w in ipairs({ { Vector3.new(30, 26, 26), Vector3.new(c.X - 35, 35, c.Z - 32) }, { Vector3.new(26, 34, 24), Vector3.new(c.X + 25, 39, c.Z - 36) } }) do
+			local wp = Instance.new("WedgePart")
+			wp.Name, wp.Anchored, wp.Size, wp.Position, wp.Color, wp.Material = "IcePeak", true, w[1], w[2], Color3.fromRGB(210, 235, 255), Enum.Material.Ice
+			wp.Parent = f
+		end
+		block("Igloo", Vector3.new(16, 16, 16), Vector3.new(c.X + 55, 22, c.Z - 20), Color3.fromRGB(250, 250, 255), 0, true, f, Enum.PartType.Ball)
+	end,
+	Jungle = function(f, r)
+		local c = r.Center
+		for i, h in ipairs({ { 40, 6 }, { 30, 6 }, { 20, 6 }, { 10, 5 } }) do
+			block("Temple" .. i, Vector3.new(h[1], h[2], h[1]), Vector3.new(c.X, 10 + (i - 0.5) * 6, c.Z + 32), Color3.fromRGB(150, 140, 100), 0, true, f)
+		end
+		local rng = Random.new(7)
+		for i = 1, 14 do
+			local x, z = c.X + rng:NextNumber(-68, 68), c.Z + rng:NextNumber(4, 50)
+			if math.abs(x - c.X) > 26 or z < c.Z + 10 then
+				local h = rng:NextNumber(14, 24)
+				cyl("Trunk", 2.5, h, Vector3.new(x, 10 + h / 2, z), Color3.fromRGB(110, 80, 50), f)
+				block("Canopy", Vector3.new(12, 12, 12), Vector3.new(x, 10 + h + 3, z), Color3.fromRGB(40, 130 + i * 4, 50), 0, true, f, Enum.PartType.Ball)
+			end
+		end
+	end,
+	Metropolis = function(f, r)
+		local c = r.Center
+		block("Road", Vector3.new(6, 0.4, r.Size.Z - 4), Vector3.new(c.X - 13, 10.2, c.Z), Color3.fromRGB(60, 60, 70), 0, true, f)
+		local i = 0
+		for _, x in ipairs({ c.X + 5, c.X + 38 }) do
+			for _, z in ipairs({ c.Z - 60, c.Z - 20, c.Z + 20, c.Z + 60 }) do
+				i += 1
+				local h = 30 + (i * 17) % 60
+				local t = block("Tower", Vector3.new(20, h, 22), Vector3.new(x, 10 + h / 2, z), Color3.fromRGB(120 + (i * 13) % 60, 130, 170), 0, true, f)
+				block("Neon", Vector3.new(20.4, 1.2, 22.4), Vector3.new(x, 10 + h - 3, z), i % 2 == 0 and Color3.fromRGB(80, 240, 255) or Color3.fromRGB(255, 80, 200), 0, false, f).Material = Enum.Material.Neon
+				t.Material = Enum.Material.SmoothPlastic
+			end
+		end
+	end,
+	Volcano = function(f, r)
+		local c = r.Center
+		for i, d in ipairs({ 60, 46, 32, 20 }) do
+			cyl("Cone" .. i, d, 12, Vector3.new(c.X, 10 + (i - 0.5) * 12, c.Z + 25), Color3.fromRGB(80 - i * 6, 55, 50), f, Enum.Material.Basalt)
+		end
+		block("Lava", Vector3.new(14, 14, 14), Vector3.new(c.X, 60, c.Z + 25), Color3.fromRGB(255, 110, 20), 0, false, f, Enum.PartType.Ball).Material = Enum.Material.Neon
+		for _, x in ipairs({ -40, 40 }) do
+			block("LavaRock", Vector3.new(10, 6, 10), Vector3.new(c.X + x, 13, c.Z + 14), Color3.fromRGB(60, 40, 35), 0, true, f)
+		end
+	end,
+}
+for _, id in ipairs(Biomes.Order) do
+	local r = Biomes.Regions[id]
+	local f = Instance.new("Folder")
+	f.Name = id
+	f.Parent = regionsFolder
+	local top = Biomes.LandTop
 	local height = top - O.Floor
-	local land = block(r.Id == "Start" and "Sand" or ("Region_" .. r.Id), Vector3.new(r.Size.X, height, r.Size.Z), Vector3.new(r.Center.X, O.Floor + height / 2, r.Center.Z), r.Color, 0, true, r.Id == "Start" and world or regionsFolder)
+	local land = block(id == "Start" and "Sand" or "Land", Vector3.new(r.Size.X, height, r.Size.Z), Vector3.new(r.Center.X, O.Floor + height / 2, r.Center.Z), r.Color, 0, true, f)
+	land:SetAttribute("Region", id)
+	if id == "Ice" then land.Material = Enum.Material.Snow elseif id == "Jungle" then land.Material = Enum.Material.Grass end
+	-- Bande habitee (plage) bien visible
+	local w = r.Walk
+	local band = block("Shore", Vector3.new(w.MaxX - w.MinX, 0.2, w.MaxZ - w.MinZ), Vector3.new((w.MinX + w.MaxX) / 2, top + 0.1, (w.MinZ + w.MaxZ) / 2),
+		id == "Start" and r.Color or r.Color:Lerp(Color3.fromRGB(240, 215, 150), 0.35), 0, true, f)
+	band:SetAttribute("Region", id)
+	if RELIEF[id] then RELIEF[id](f, r) end
 	local c, sx, sz = r.Center, r.Size.X / 2 + 0.6, r.Size.Z / 2 + 0.6
 	for _, wdef in ipairs({ { Vector3.new(1, 40, r.Size.Z + 2), Vector3.new(c.X - sx, top + 15, c.Z) }, { Vector3.new(1, 40, r.Size.Z + 2), Vector3.new(c.X + sx, top + 15, c.Z) },
 		{ Vector3.new(r.Size.X + 2, 40, 1), Vector3.new(c.X, top + 15, c.Z - sz) }, { Vector3.new(r.Size.X + 2, 40, 1), Vector3.new(c.X, top + 15, c.Z + sz) } }) do
-		wall("CoastWall", wdef[1], wdef[2]).Parent = regionsFolder
+		wall("CoastWall", wdef[1], wdef[2]).Parent = f
 	end
-	local marker = block("RegionSign_" .. r.Id, Vector3.new(1, 1, 1), Vector3.new(c.X, top + 18, c.Z), Color3.new(1, 1, 1), 1, false, regionsFolder)
-	sign(marker, r.Fishable and (r.Label .. " · zone de pêche") or (r.Label .. " · biome " .. r.Phase .. " · pêche verrouillée"), Vector3.new(0, 0, 0),
-		r.Fishable and Color3.fromRGB(255, 230, 120) or Color3.fromRGB(200, 220, 255), UDim2.fromOffset(320, 50))
-end
--- Zone de peche : bouees a la surface devant la plage
-for _, p in ipairs({ { FZ.MinX, -FZ.HalfZ }, { FZ.MinX, FZ.HalfZ }, { FZ.MinX, 0 }, { (FZ.MinX + FZ.MaxX) / 2, -FZ.HalfZ }, { (FZ.MinX + FZ.MaxX) / 2, FZ.HalfZ } }) do
-	block("Buoy", Vector3.new(3, 3, 3), Vector3.new(p[1], O.Surface + 0.8, p[2]), Color3.fromRGB(255, 120, 30), 0, false, regionsFolder, Enum.PartType.Ball)
-end
-sign(block("FishingSign", Vector3.new(1, 1, 1), Vector3.new(FZ.MinX, O.Surface + 9, 0), Color3.new(1, 1, 1), 1, false, regionsFolder),
-	"ZONE DE PÊCHE · remonte à la surface", Vector3.new(0, 0, 0), Color3.fromRGB(255, 160, 60))
-local function inFishingZone(pos)
-	return pos.X >= FZ.MinX and pos.X <= FZ.MaxX and math.abs(pos.Z) <= FZ.HalfZ and pos.Y >= O.Surface - FZ.Depth
+	local marker = block("RegionSign", Vector3.new(1, 1, 1), Vector3.new(c.X, top + 70, c.Z), Color3.new(1, 1, 1), 1, false, f)
+	sign(marker, ("%s · pêche dès le niveau %d%s"):format(r.Label, r.Level, r.Age > 1 and (" · " .. Biomes.AgeLabels[r.Age]:lower()) or ""), Vector3.new(0, 0, 0),
+		Color3.fromRGB(255, 230, 120), UDim2.fromOffset(380, 50))
+	-- Points de peche : bouee + panneau
+	for i, sp in ipairs(r.Spots) do
+		block("Buoy", Vector3.new(3, 3, 3), Vector3.new(sp.X, O.Surface + 0.8, sp.Z), Color3.fromRGB(255, 120, 30), 0, false, f, Enum.PartType.Ball).Name = "Spot" .. i
+		sign(block("SpotSign", Vector3.new(1, 1, 1), Vector3.new(sp.X, O.Surface + 8, sp.Z), Color3.new(1, 1, 1), 1, false, f),
+			"Point de pêche " .. i, Vector3.new(0, 0, 0), Color3.fromRGB(255, 160, 60), UDim2.fromOffset(160, 30))
+	end
+	task.wait()
 end
 
 -- ===== Commune sous-marine : 12 terrariums permanents =====
@@ -134,22 +209,30 @@ local function setPlotSign(i, text)
 end
 local function spawnPoint(s)
 	if s and s.plotPos then return s.plotPos + Vector3.new(0, 40, Config.TerrariumRadius + 18) end
-	return Vector3.new(-30, O.Surface - 2, 0)
+	local sp = Biomes.Regions.Start.Spots[2]
+	return Vector3.new(sp.X, O.Surface - 2, sp.Z)
 end
 
 local function msg(player, text)
 	if player.Parent then MsgRemote:FireClient(player, text) end
 end
 
--- ===== PNJ de la plage =====
+-- ===== PNJ des regions (geres par le serveur, un seul systeme pour les cinq regions) =====
+-- Chaque PNJ appartient a une region. Un PNJ reserve par un joueur (reservedBy, pose sans attente au lancer)
+-- ne peut pas etre vise par un autre : deux joueurs n'obtiennent jamais le meme humain.
+-- Les populations se renouvellent toutes les 2 s et augmentent avec le nombre de joueurs proches de la region.
 local npcs = {}
-local function randomBeachPoint()
-	return Vector3.new(math.random(B.MinX + 2, B.MaxX - 2), B.Top, math.random(-B.HalfZ + 3, B.HalfZ - 3))
+local function randomWalkPoint(regionId)
+	local w = Biomes.Regions[regionId].Walk
+	return Vector3.new(math.random(w.MinX + 2, w.MaxX - 2), Biomes.LandTop, math.random(w.MinZ + 2, w.MaxZ - 2))
 end
-local function countAlive(job)
+local function randomBeachPoint()
+	return randomWalkPoint("Start")
+end
+local function countAlive(regionId, species)
 	local n = 0
 	for _, npc in ipairs(npcs) do
-		if npc.alive and npc.job == job then n += 1 end
+		if npc.alive and npc.region == regionId and npc.species == species and not npc.owner then n += 1 end
 	end
 	return n
 end
@@ -157,28 +240,56 @@ local function forgetNpc(npc)
 	local i = table.find(npcs, npc)
 	if i then table.remove(npcs, i) end
 end
-local function makeNpc(job, traits)
-	local npc = NpcFactory.build(traits or HumanFactory.rollTraits(job))
+local function makeNpc(species, traits, regionId, pos)
+	traits = traits or HumanFactory.rollTraits(species, regionId)
+	regionId = regionId or traits.Region or "Start"
+	traits.Region = regionId
+	local npc = NpcFactory.build(traits)
+	npc.region, npc.species = regionId, Biomes.speciesOf(traits)
+	local fm = Rules.fightMods(traits, regionId)
+	npc.walkSpeed = fm.WalkSpeed
+	npc.humanoid.WalkSpeed = npc.walkSpeed
 	local model, humanoid = npc.model, npc.humanoid
 	model.Parent = world
-	model:PivotTo(CFrame.new(randomBeachPoint() + Vector3.new(0, 4, 0)))
+	model:PivotTo(CFrame.new((pos or randomWalkPoint(regionId)) + Vector3.new(0, 4, 0)))
 	table.insert(npcs, npc)
+	-- Jungle : changements de direction plus frequents (humains imprevisibles)
+	local pause = regionId == "Jungle" and { 12, 30 } or { 30, 60 }
 	task.spawn(function()
 		while npc.alive and model.Parent do
-			if not npc.reservedBy then humanoid:MoveTo(randomBeachPoint()) end
-			task.wait(math.random(30, 60) / 10)
+			if not npc.reservedBy then humanoid:MoveTo(randomWalkPoint(regionId)) end
+			task.wait(math.random(pause[1], pause[2]) / 10)
 		end
 	end)
 	return npc
 end
-local function npcTarget()
-	return Config.NpcPerJob + math.floor(#Players:GetPlayers() / Config.NpcPerJobPerPlayers)
+local function destroyNpc(npc)
+	npc.alive = false
+	forgetNpc(npc)
+	if npc.model.Parent then npc.model:Destroy() end
 end
--- Repeuple la plage (le nombre de PNJ suit le nombre de joueurs)
+local function playersNear(regionId)
+	local n = 0
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local root = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+		if root and Biomes.distanceToRegion(regionId, root.Position) < 250 then n += 1 end
+	end
+	return n
+end
+-- Renouvellement : la base (PerSpecies) reste toujours presente, meme si un autre joueur vide la region
 task.spawn(function()
 	while true do
-		for _, job in ipairs(Config.JobOrder) do
-			if countAlive(job) < npcTarget() then makeNpc(job) end
+		for _, id in ipairs(Biomes.Order) do
+			local r = Biomes.Regions[id]
+			local target = math.min(r.PerSpecies + 2, r.PerSpecies + math.floor(playersNear(id) / 2))
+			for _, species in ipairs(r.Species) do
+				if countAlive(id, species) < target then makeNpc(species, nil, id) end
+			end
+		end
+		-- Secrets expires (non reserves) : ils repartent
+		for i = #npcs, 1, -1 do
+			local npc = npcs[i]
+			if npc.owner and not npc.reservedBy and (os.clock() > npc.expires or not npc.owner.Parent) then destroyNpc(npc) end
 		end
 		task.wait(2)
 	end
@@ -196,7 +307,7 @@ local function snapshot(s)
 		table.insert(humans, {
 			Id = id, Job = f.Job, Title = HumanFactory.title(f), Rarity = f.Rarity, Mutation = f.Mutation,
 			Personality = f.Personality, Aptitude = f.Aptitude, Size = f.Size, Mult = HumanFactory.multiplier(f),
-			Slot = index[id], CaughtAt = f.CaughtAt,
+			Slot = index[id], CaughtAt = f.CaughtAt, Spec = f.Spec, Secret = f.Secret, Region = f.Region or "Start",
 		})
 	end
 	table.sort(humans, function(a, b)
@@ -228,6 +339,7 @@ local function snapshot(s)
 		decor = #p.Decor, decorMax = #Catalog.DecorSpots, humans = humans, buildings = buildings, dex = p.Dex, baits = baits,
 		bait = s.bait, plotX = s.plotPos and s.plotPos.X, plotZ = s.plotPos and s.plotPos.Z, saveMode = s.readOnly and "off" or ProfileStore.Mode,
 		captures = p.Captures, civ = Civilization.summary(p),
+		plotY = s.plotPos and s.plotPos.Y, explore = Exploration.summary(p), dexStats = p.DexStats, fisherLevel = p.Fisher.Level,
 	}
 end
 
@@ -303,7 +415,7 @@ local function release(player, s, a, text)
 	if a.done then return end
 	a.done = true
 	a.npc.reservedBy = nil
-	if a.npc.model.Parent then a.npc.humanoid.WalkSpeed = 8 end
+	if a.npc.model.Parent then a.npc.humanoid.WalkSpeed = a.npc.walkSpeed or 8 end
 	cleanAttempt(a)
 	if s.attempt == a then s.attempt = nil end
 	s.holding = false
@@ -371,6 +483,8 @@ local function capture(player, s, a, result)
 	StateRemote:FireClient(player, { phase = "idle" })
 	result = result or { grade = FC.Grades[#FC.Grades], zoneRatio = 0, clean = false, seconds = 0 }
 	local p = s.profile
+	local regionId = a.region or npc.region or "Start"
+	local reward = (Biomes.Regions[regionId] or Biomes.Regions.Start).Reward
 	local g = result.grade
 	p.Captures += 1
 	-- Chance de la canne + bonus de l'appat : peut ameliorer la rarete d'un cran ; ver arc-en-ciel : mutation
@@ -391,10 +505,11 @@ local function capture(player, s, a, result)
 	local isNew = p.Dex[key] == nil
 	p.Dex[key] = math.max(p.Dex[key] or 0, stars)
 	if isNew then addCoins(s, E.DexBonus) end
-	local coins = math.max(1, math.floor(E.CaptureCoins * mult * g.Mult))
+	local coins = math.max(1, math.floor(E.CaptureCoins * mult * g.Mult * reward.Coins))
 	addCoins(s, coins)
 	Progression.recordCapture(p, fiche, stars, mult, g.Perfect == true, result.seconds)
-	local xp = Progression.captureXP(stars, fiche.Mutation, g.Mult, isNew)
+	local xp = math.floor(Progression.captureXP(stars, fiche.Mutation, g.Mult, isNew) * reward.XP)
+	local exploreLines = Exploration.onCapture(p, regionId, fiche, mult, g.Perfect == true)
 	local lines = {}
 	local levelLines = Progression.addXP(p, xp)
 	local missionLines = Progression.onCapture(p, { Job = fiche.Job, Bait = a.baitId, Perfect = g.Perfect == true, Mutation = fiche.Mutation, Stars = stars }, unlockedFn(s))
@@ -422,6 +537,7 @@ local function capture(player, s, a, result)
 	for _, t in ipairs(extras) do table.insert(lines, t) end
 	for _, t in ipairs(missionLines) do table.insert(lines, t) end
 	for _, t in ipairs(levelLines) do table.insert(lines, t) end
+	for _, t in ipairs(exploreLines) do table.insert(lines, t) end
 	msgSeq(player, lines)
 	sendProfile(player)
 end
@@ -433,7 +549,7 @@ local function runAttempt(player, s, a)
 		return not npc.alive or not npc.model.Parent or not player.Parent
 	end
 	-- Approche : un mefiant se lasse plus vite
-	local patience = npc.traits.Personality == "Wary" and 9 or 14
+	local patience = (npc.traits.Personality == "Wary" and 9 or 14) * (diff.Patience or 1)
 	local t0 = os.clock()
 	while not a.done do
 		if lost() then return release(player, s, a) end
@@ -486,7 +602,7 @@ local function runAttempt(player, s, a)
 	local last = hookedAt
 	local nextSurge = assisted and math.huge or hookedAt + 2 + diff.SurgeEvery * rng:NextNumber(0.6, 1.4)
 	local stage, stageEnd = "normal", 0
-	local resist, resistIndex = { 0.35, 0.7 }, 1
+	local resist, resistIndex = diff.ResistSteps or { 0.35, 0.7 }, 1
 	while not a.done do
 		local now = os.clock()
 		local dt = now - last
@@ -498,7 +614,7 @@ local function runAttempt(player, s, a)
 		end
 		-- Phases : resistance (traction forte, il faut viser le centre) puis fatigue (fenetre de recompense)
 		if stage == "normal" and not assisted and resist[resistIndex] and progress / need >= resist[resistIndex] then
-			stage, stageEnd = "resist", now + 3
+			stage, stageEnd = "resist", now + (diff.ResistTime or 3)
 			resistIndex += 1
 		elseif stage == "resist" and now >= stageEnd then
 			stage, stageEnd = "tired", now + 2.5
@@ -575,24 +691,44 @@ HoldRemote.OnServerEvent:Connect(function(player, held)
 	local s = sessions[player]
 	if s then s.holding = held == true end
 end)
+-- Indice d'appat pour un humain proche (metier de base, specialisation ou secret)
+local function preferredHint(traits)
+	if traits.Secret then
+		return Biomes.Secrets[traits.Secret].Label .. " à proximité : il lui faut un appât bien précis (voir HumanDex)."
+	end
+	local name, baitId = Config.Jobs[traits.Job].Label, Config.Jobs[traits.Job].Bait
+	if traits.Spec then
+		local spec = Biomes.Specs[traits.Spec]
+		name = spec.Label
+		for id, v in pairs(spec.Baits) do
+			if v >= 1 then baitId = id end
+		end
+	end
+	return name .. " à proximité : il préfère " .. Config.Baits[baitId].Label .. "."
+end
 CastRemote.OnServerEvent:Connect(function(player, pos)
 	local s = sessions[player]
 	if not s or not s.profile or typeof(pos) ~= "Vector3" or pos ~= pos then return end
 	local now = os.clock()
 	if now - s.lastCast < 0.25 then return end
 	s.lastCast = now
-	local fishRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not s.attempt and (not fishRoot or not inFishingZone(fishRoot.Position)) then
-		return msg(player, "Remonte à la surface dans la zone de pêche (bouées orange, devant la plage) pour lancer ta ligne.")
-	end
-	if pos.X < B.MinX or pos.X > B.MaxX or math.abs(pos.Z) > B.HalfZ then
-		return msg(player, "Hors zone : touche le sable de la plage, pas le bord ni l'eau (aucun coût).")
-	end
-	local target = Vector3.new(pos.X, B.Top + 0.8, pos.Z)
 	local cur = s.attempt
 	if cur then
-		if cur.phase == "approach" then cur.bait.Position = target else msg(player, "Ligne en cours : concentre-toi sur la tension.") end
+		-- deplacement de l'appat pendant l'approche, dans la bande habitee de la meme region
+		if cur.phase == "approach" then cur.bait.Position = Biomes.clampToWalk(cur.region, pos) + Vector3.new(0, 0.8, 0) else msg(player, "Ligne en cours : concentre-toi sur la tension.") end
 		return
+	end
+	-- P5 : il faut etre a la surface, a un point de peche (bouee), dans une region ou la peche est ouverte
+	local fishRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local regionId = fishRoot and Biomes.spotAt(fishRoot.Position)
+	if not regionId then
+		return msg(player, "Remonte à la surface près d'une bouée orange (point de pêche) pour lancer ta ligne.")
+	end
+	local canFish, why = Exploration.canFish(s.profile, regionId)
+	if not canFish then return msg(player, why) end
+	local target = Biomes.clampToWalk(regionId, pos) + Vector3.new(0, 0.8, 0)
+	if ((target - fishRoot.Position) * Vector3.new(1, 0, 1)).Magnitude > Biomes.CastRange then
+		return msg(player, "Trop loin : vise un humain plus proche de ton point de pêche.")
 	end
 	local p = s.profile
 	-- Revalide l'appat au lancer (verrou, stock, niveau)
@@ -605,7 +741,7 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	local bonus = City.noticeBonus(p) + Civilization.noticeBonus(p)
 	local best, bestD, nearOther
 	for _, npc in ipairs(npcs) do
-		if npc.alive and not npc.reservedBy then
+		if npc.alive and not npc.reservedBy and npc.region == regionId and (not npc.owner or npc.owner == player) then
 			local d = ((npc.root.Position - target) * Vector3.new(1, 0, 1)).Magnitude
 			local range = Rules.noticeRange(npc.traits, baitP, bonus)
 			if range > 0 and d <= range then
@@ -617,7 +753,7 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	end
 	if not best then
 		local hint = ""
-		if nearOther then hint = " " .. Config.Jobs[nearOther.job].Label .. " à proximité : il préfère " .. Config.Baits[Config.Jobs[nearOther.job].Bait].Label .. "." end
+		if nearOther then hint = " " .. preferredHint(nearOther.traits) end
 		return msg(player, "Personne n'est attiré par cet appât ici." .. hint)
 	end
 	best.reservedBy = player
@@ -626,7 +762,8 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	bait:SetAttribute("Owner", player.UserId)
 	local a = { id = HttpService:GenerateGUID(false), npc = best, bait = bait, phase = "approach", done = false }
 	a.baitProfile, a.special, a.baitId = baitP, special, special or s.bait
-	a.diff = Rules.difficulty(best.traits, p.EquippedRod, baitP)
+	a.region = regionId
+	a.diff = Rules.difficulty(best.traits, p.EquippedRod, baitP, regionId)
 	-- P4 : technologie Ligne tressee
 	local line = Civilization.lineTime(p)
 	a.diff.Rod.BreakTime += line
@@ -768,20 +905,36 @@ function handlers.rerollMission(player, s, id)
 	msg(player, "Mission remplacée.")
 	sendProfile(player)
 end
--- Deplacement rapide (en plus de la nage libre) : vers sa parcelle ou vers la zone de peche
+-- Deplacement rapide (en plus de la nage libre) : vers sa parcelle, la plage de depart, ou une region
+-- deja decouverte physiquement ET debloquee pour la peche. Interdit pendant une tentative de peche.
 function handlers.travel(player, s, where)
 	if s.attempt then return msg(player, "Termine d'abord ta prise en cours.") end
 	local char = player.Character
-	if not char then return end
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or root.Anchored then return end
 	if where == "city" then
 		if not s.plotPos then return msg(player, "Pas de parcelle libre sur ce serveur.") end
-		char:PivotTo(CFrame.new(spawnPoint(s)))
-		msg(player, "Ta ville est dans le terrarium devant toi.")
-	elseif where == "fishing" then
-		char:PivotTo(CFrame.lookAt(Vector3.new(-25, O.Surface - 1, (player.UserId % 5 - 2) * 8), Vector3.new(40, O.Surface - 1, 0)))
-		msg(player, "Zone de pêche : choisis un appât puis touche un humain sur la plage.")
+		char:PivotTo(CFrame.lookAt(spawnPoint(s), s.plotPos + Vector3.new(0, 4, 0)))
+		StateRemote:FireClient(player, { phase = "face", target = s.plotPos + Vector3.new(0, 4, 0) })
+		return msg(player, "Ta ville est dans le terrarium devant toi. Bouton OBSERVER pour la voir de près.")
 	end
+	if where == "fishing" then where = "Start" end
+	local region = type(where) == "string" and Biomes.Regions[where]
+	if not region then return end
+	local ok, why = Exploration.canTravel(s.profile, where)
+	if not ok then return msg(player, why) end
+	local sp = region.Spots[2]
+	local spot = Vector3.new(sp.X + (player.UserId % 5 - 2) * 4, O.Surface - 1, sp.Z)
+	local look = Biomes.walkCenter(where)
+	char:PivotTo(CFrame.lookAt(spot, Vector3.new(look.X, spot.Y, look.Z)))
+	StateRemote:FireClient(player, { phase = "face", target = look })
+	msg(player, region.Label .. " : choisis un appât puis touche un humain sur la plage.")
 end
+-- Sprint de nage : le client demande, le serveur applique selon l'endurance
+SprintRemote.OnServerEvent:Connect(function(player, on)
+	local s = sessions[player]
+	if s then s.sprinting = on == true end
+end)
 function handlers.buyDistrict(player, s)
 	local price, def = City.districtPrice(s.profile)
 	if not price then return msg(player, "Tous les quartiers sont construits.") end
@@ -865,7 +1018,8 @@ local function setupCharacter(player, char)
 	end
 	local att = Instance.new("Attachment")
 	att.Name, att.Position, att.Parent = "LineAnchor", Vector3.new(1.5, 0.5, 0), root
-	humanoid.WalkSpeed = Config.SwimSpeed
+	local st = Biomes.swimStats(sessions[player] and sessions[player].profile and sessions[player].profile.Explore and sessions[player].profile.Explore.Swim or 0)
+	humanoid.WalkSpeed = st.Speed
 	-- Apparition pres de son terrarium (ou de la zone de peche si aucune parcelle n'est libre)
 	char:PivotTo(CFrame.new(spawnPoint(sessions[player]) + Vector3.new(((player.UserId % 7) - 3) * 4, 0, 0)))
 end
@@ -892,6 +1046,8 @@ local function startSession(player)
 	end
 	s.profile = profile
 	Civilization.ensure(profile)
+	Exploration.ensure(profile)
+	s.stamina = Biomes.swimStats(profile.Explore.Swim).Stamina
 	-- Revenus hors ligne, une seule fois par chargement (LastSeen est avance aussitot)
 	if status == "loaded" then
 		local away = math.clamp(os.time() - (profile.LastSeen or os.time()), 0, E.OfflineMaxSeconds)
@@ -993,6 +1149,89 @@ task.spawn(function()
 	end
 end)
 
+-- ===== P5 : exploration (decouvertes, distance, secrets) et sprint, cote serveur =====
+local function sendExplore(player, s, lines, regionId)
+	if regionId then StateRemote:FireClient(player, { phase = "region", id = regionId }) end
+	if lines and #lines > 0 then msgSeq(player, lines) end
+	sendProfile(player)
+end
+-- Apparition d'un secret pour un joueur qui remplit la condition, a son point de peche precis
+local function trySecrets(player, s, root)
+	local regionId, spotIndex = Biomes.spotAt(root.Position)
+	if not regionId then return end
+	for _, id in ipairs(Biomes.SecretOrder) do
+		local def = Biomes.Secrets[id]
+		local cd = s.secretCooldown and s.secretCooldown[id]
+		if def.Region == regionId and def.Spot == spotIndex and (not cd or os.clock() > cd) then
+			if Exploration.canFish(s.profile, regionId) and Exploration.secretReady(s.profile, id) then
+				local active = false
+				for _, npc in ipairs(npcs) do
+					if npc.alive and npc.owner == player then active = true end
+				end
+				if not active then
+					s.secretCooldown = s.secretCooldown or {}
+					s.secretCooldown[id] = os.clock() + Biomes.SecretSeconds + Biomes.SecretCooldown
+					local sp = Biomes.Regions[regionId].Spots[spotIndex]
+					local npc = makeNpc(id, HumanFactory.rollTraits(id, regionId), regionId, Biomes.clampToWalk(regionId, Vector3.new(sp.X, 0, sp.Z)))
+					npc.owner, npc.expires = player, os.clock() + Biomes.SecretSeconds
+					msgSeq(player, { "Quelque chose bouge sur le rivage... " .. def.Label .. " est apparu, pour toi seul !", "Indice : " .. def.Hints[3] })
+					return
+				end
+			end
+		end
+	end
+end
+task.spawn(function()
+	local acc = 0
+	while true do
+		local dt = task.wait(0.1)
+		acc += dt
+		local slow = acc >= 0.5
+		if slow then acc = 0 end
+		for player, s in pairs(sessions) do
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if s.profile and not s.gone and root and hum then
+				-- Sprint et endurance
+				local st = Biomes.swimStats(s.profile.Explore.Swim)
+				s.stamina = s.stamina or st.Stamina
+				local moving = hum.MoveDirection.Magnitude > 0.1
+				local sprint = s.sprinting and moving and s.stamina > 0 and not s.attempt
+				if sprint then
+					s.stamina = math.max(0, s.stamina - Biomes.Swim.Drain * dt)
+					s.lastSprint = os.clock()
+				elseif os.clock() - (s.lastSprint or 0) > Biomes.Swim.RegenDelay then
+					s.stamina = math.min(st.Stamina, s.stamina + Biomes.Swim.Regen * dt)
+				end
+				hum.WalkSpeed = sprint and st.SprintSpeed or st.Speed
+				player:SetAttribute("Stamina", math.floor(s.stamina))
+				player:SetAttribute("StaminaMax", st.Stamina)
+				if slow then
+					-- Decouverte physique des regions (une seule fois)
+					for _, id in ipairs(Biomes.Order) do
+						if not s.profile.Explore.Discovered[id] and Biomes.distanceToRegion(id, root.Position) < Biomes.DiscoverMargin then
+							sendExplore(player, s, Exploration.discover(s.profile, id), id)
+						end
+					end
+					-- Distance nagee (les voyages rapides ne comptent pas) et profondeur
+					if s.lastPos then
+						local d = (root.Position - s.lastPos).Magnitude
+						if d < 60 then s.swimAcc = (s.swimAcc or 0) + d end
+					end
+					s.lastPos = root.Position
+					if (s.swimAcc or 0) >= 100 or root.Position.Y <= O.Floor + 12 then
+						local lines = Exploration.onSwim(s.profile, s.swimAcc or 0, root.Position.Y)
+						s.swimAcc = 0
+						if #lines > 0 then sendExplore(player, s, lines) end
+					end
+					if not s.attempt then trySecrets(player, s, root) end
+				end
+			end
+		end
+	end
+end)
+
 -- ===== Crochet de test, Studio uniquement =====
 if RunService:IsStudio() then
 	local hook = Instance.new("BindableFunction")
@@ -1011,7 +1250,8 @@ if RunService:IsStudio() then
 			local npc = NpcFactory.build(traits)
 			npc.model.Parent = world
 			npc.model:PivotTo(CFrame.new(randomBeachPoint() + Vector3.new(0, 4, 0)))
-			capture(player, s, { npc = npc, done = false })
+			npc.region = traits.Region
+			capture(player, s, { npc = npc, done = false, region = traits.Region })
 			return "ok"
 		elseif cmd == "reload" then -- sauvegarde, quitte et revient (a1 = secondes d'absence simulees)
 			local old = endSession(player)
@@ -1039,9 +1279,9 @@ if RunService:IsStudio() then
 			local traits = HumanFactory.rollTraits(a1 or "Farmer")
 			for k, v in pairs(a2 or {}) do traits[k] = v end
 			for _, npc in ipairs(npcs) do
-				if npc.alive and not npc.reservedBy and npc.job == traits.Job then npc.alive = false npc.model:Destroy() forgetNpc(npc) end
+				if npc.alive and not npc.reservedBy and npc.species == Biomes.speciesOf(traits) then destroyNpc(npc) break end
 			end
-			makeNpc(traits.Job, traits)
+			makeNpc(Biomes.speciesOf(traits), traits, traits.Region)
 			return HumanFactory.title(traits) .. " " .. traits.Personality .. " " .. traits.Size
 		elseif cmd == "xp" then
 			local lines = Progression.addXP(s.profile, tonumber(a1) or 0)
@@ -1075,6 +1315,20 @@ if RunService:IsStudio() then
 			end
 			sendProfile(player)
 			return "ok"
+		elseif cmd == "level" then -- niveau de pecheur impose
+			s.profile.Fisher.Level, s.profile.Fisher.XP = tonumber(a1) or 1, 0
+			sendProfile(player)
+			return s.profile.Fisher.Level
+		elseif cmd == "explore" then
+			return HttpService:JSONEncode(Exploration.summary(s.profile))
+		elseif cmd == "tp" then -- a1 = region : place le poisson a un point de peche (sans conditions)
+			local sp = Biomes.Regions[a1].Spots[tonumber(a2) or 2]
+			player.Character:PivotTo(CFrame.new(sp.X, O.Surface - 1, sp.Z))
+			return "ok"
+		elseif cmd == "npcs" then
+			local count = {}
+			for _, npc in ipairs(npcs) do count[npc.region] = (count[npc.region] or 0) + 1 end
+			return HttpService:JSONEncode(count)
 		elseif cmd == "profile" then
 			return HttpService:JSONEncode(s.profile)
 		elseif cmd == "fill" then -- remplit la ville de a1 habitants aleatoires (test de charge 30 habitants)

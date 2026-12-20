@@ -1,4 +1,4 @@
--- Fish a Human! P4 · panneaux provisoires : Civilisation (age, ressources, batiments, technologies, fabrication, habitants, evenements), Peche (niveau, cannes, appats speciaux, missions), Ville, Boutique, HumanDex.
+-- Fish a Human! P5 · panneaux provisoires : Exploration, Civilisation (age, ressources, batiments, technologies, fabrication, habitants, evenements), Peche (niveau, cannes, appats speciaux, missions), Ville, Boutique, HumanDex.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("FishAHuman")
@@ -6,6 +6,7 @@ local Config = require(shared:WaitForChild("Config"))
 local Catalog = require(shared:WaitForChild("Catalog"))
 local FC = require(shared:WaitForChild("FishingCatalog"))
 local CC = require(shared:WaitForChild("CivCatalog"))
+local Biomes = require(shared:WaitForChild("Biomes"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local StateRemote, RequestRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Request")
 local player = Players.LocalPlayer
@@ -19,7 +20,7 @@ end
 local DARK, LIGHT, ACCENT = Color3.fromRGB(20, 50, 80), Color3.fromRGB(240, 245, 250), Color3.fromRGB(255, 200, 40)
 local gui = make("ScreenGui", { Name = "FAHPanels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
 
-local tabs = { "CIVILISATION", "PÊCHE", "VILLE", "BOUTIQUE", "HUMANDEX" }
+local tabs = { "EXPLORATION", "CIVILISATION", "PÊCHE", "VILLE", "BOUTIQUE", "HUMANDEX" }
 local current, profile
 local tabButtons = {}
 local panel = make("Frame", {
@@ -198,9 +199,10 @@ render["CIVILISATION"] = function(p)
 			r = row(40)
 			local stars = Catalog.find(Catalog.Rarities, h.Rarity)
 			text(r, ("<b>%s</b> <font color='%s'>%s</font>%s · niv %d%s\nEfficacité ×%.2f · +%.1f %s/min · %s"):format(
-				jobLabel(h.Job), hex(rarityColor(h.Rarity)), string.rep("★", stars and stars.Stars or 1), h.Mutation ~= "None" and (" · " .. h.Mutation) or "",
+				h.Name and (h.Name .. " (" .. jobLabel(h.Job) .. ")") or jobLabel(h.Job), hex(rarityColor(h.Rarity)), string.rep("★", stars and stars.Stars or 1),
+				h.Mutation ~= "None" and (" · " .. (h.MutationLabel or h.Mutation)) or "",
 				h.Level, h.NextIn and (" (prochain dans " .. h.NextIn .. " min)") or " (max)",
-				h.Eff, h.Contribution, CC.Resources[h.Resource].Short, CC.Work[h.Job].Spec), 0, 1)
+				h.Eff, h.Contribution, CC.Resources[h.Resource].Short, h.SpecText or CC.Work[h.Job].Spec), 0, 1)
 		end
 	end
 end
@@ -316,36 +318,137 @@ function render.BOUTIQUE(p)
 	text(row(30), "Sauvegarde : " .. (p.saveMode == "datastore" and "active" or p.saveMode == "memory" and "mémoire du serveur (place non publiée)" or "désactivée"), 0, 1, Color3.fromRGB(180, 200, 220))
 end
 
+-- ===== HumanDex P5 : especes de base, specialisations et secrets, filtres, statistiques, indices =====
+local SIZE_LABEL = { "Petit", "Moyen", "Grand" }
+local filters = { Region = 0, Job = 0, Rarity = 0, Mutation = 0 }
+local function cycleOptions(kind)
+	if kind == "Region" then return Biomes.Order end
+	if kind == "Job" then return Config.JobOrder end
+	local out = {}
+	for _, x in ipairs(kind == "Rarity" and Catalog.Rarities or Catalog.Mutations) do table.insert(out, x.Id) end
+	return out
+end
+local function filterLabel(kind)
+	local opts = cycleOptions(kind)
+	local v = opts[filters[kind]]
+	local names = { Region = "Région", Job = "Métier", Rarity = "Rareté", Mutation = "Mutation" }
+	if not v then return names[kind] .. " : toutes" end
+	if kind == "Region" then return Biomes.Regions[v].Short end
+	if kind == "Job" then return Config.Jobs[v].Label end
+	local def = Catalog.find(kind == "Rarity" and Catalog.Rarities or Catalog.Mutations, v)
+	return def and def.Label or v
+end
 function render.HUMANDEX(p)
-	local total, found = 0, 0
-	for _ in ipairs(Config.JobOrder) do
-		for _ in ipairs(Catalog.Mutations) do total += 1 end
+	local ex = p.explore or {}
+	title.Text = ("HumanDex · %d/%d profils · %d %%"):format(ex.DexFound or 0, ex.DexTotal or 1, math.floor((ex.DexFound or 0) / math.max(1, ex.DexTotal or 1) * 100))
+	local r = row(34)
+	for i, kind in ipairs({ "Region", "Job", "Rarity", "Mutation" }) do
+		button(r, filterLabel(kind), (i - 1) * 0.25, 0.25, filters[kind] > 0 and ACCENT or LIGHT, function()
+			filters[kind] = (filters[kind] + 1) % (#cycleOptions(kind) + 1)
+			redraw()
+		end)
 	end
-	for _ in pairs(p.dex) do found += 1 end
-	title.Text = ("HumanDex · %d/%d profils"):format(found, total)
-	for _, job in ipairs(Config.JobOrder) do
-		local jd = Config.Jobs[job]
-		local bait = Config.Baits[jd.Bait]
-		local r = row(58)
-		local cells = {}
-		for _, m in ipairs(Catalog.Mutations) do
-			local stars = p.dex[job .. "|" .. m.Id]
-			if stars then
-				table.insert(cells, ("<font color='#FFE08A'>%s%s %s</font>"):format(m.Id == "None" and "Normal" or m.Label, "", string.rep("★", stars)))
-			else
-				table.insert(cells, "<font color='#8090A0'>???</font>")
+	local fRegion, fJob = cycleOptions("Region")[filters.Region], cycleOptions("Job")[filters.Job]
+	local fRarity, fMut = cycleOptions("Rarity")[filters.Rarity], cycleOptions("Mutation")[filters.Mutation]
+	local stats = p.dexStats or {}
+	local shown = 0
+	for _, sp in ipairs(Biomes.allSpecies(Config.JobOrder)) do
+		local def = Biomes.species(sp) -- nil pour un metier de base
+		local regionId = Biomes.regionOfSpecies(sp)
+		local baseJob = def and def.Job or sp
+		local muts = Biomes.profileMutations(sp)
+		local st = stats[sp]
+		local ok = (not fRegion or regionId == fRegion) and (not fJob or baseJob == fJob)
+			and (not fRarity or (st and st.Rarities and st.Rarities[fRarity]))
+			and (not fMut or table.find(muts, fMut) ~= nil)
+		if ok then
+			shown += 1
+			local isSecret = Biomes.Secrets[sp] ~= nil
+			local count = st and st.Count or 0
+			local known = count > 0
+			for _, m in ipairs(muts) do
+				if p.dex[sp .. "|" .. m] then known = true end
 			end
+			local name
+			if known then
+				name = def and def.Label or Config.Jobs[sp].Label
+			else
+				name = isSecret and "<font color='#C89CFF'>Profil secret</font>" or "<font color='#8090A0'>Silhouette inconnue</font>"
+			end
+			local cells = {}
+			for _, m in ipairs(muts) do
+				local stars = p.dex[sp .. "|" .. m]
+				local md = Catalog.find(Catalog.Mutations, m)
+				if stars then
+					table.insert(cells, ("<font color='#FFE08A'>%s %s</font>"):format(m == "None" and "Normal" or md.Label, string.rep("★", stars)))
+				else
+					table.insert(cells, "<font color='#8090A0'>???</font>")
+				end
+			end
+			local line2
+			if isSecret then
+				local lvl = ex.SecretHints and ex.SecretHints[sp] or 1
+				local hints = {}
+				for i = 1, lvl do table.insert(hints, def.Hints[i]) end
+				line2 = "Indices : " .. table.concat(hints, " · ")
+				if known then line2 = "Aptitude : " .. def.Ability .. " · " .. def.CivText end
+			elseif def then
+				local best
+				for id, v in pairs(def.Baits) do
+					if v >= 1 then best = id end
+				end
+				line2 = ("Base : %s · appât préféré %s · %s"):format(Config.Jobs[def.Job].Label, best and Config.Baits[best].Label or "?", known and (def.FightText .. " · " .. def.CivText) or "découvre-le pour en savoir plus")
+			else
+				local bait = Config.Baits[Config.Jobs[sp].Bait]
+				local locked = p.baits and p.baits[Config.Jobs[sp].Bait] == false
+				line2 = ("Indice : appât %s%s"):format(bait.Label, locked and (" (débloqué par le " .. ((Catalog.building(bait.Unlock) or {}).Label or "?") .. ")") or "")
+			end
+			local line3 = known and ("Captures %d · meilleure prise ×%.2f · plus grande taille %s · rareté max %s"):format(count, st and st.BestMult or 0,
+				SIZE_LABEL[st and st.BestSize or 0] or "?", string.rep("★", st and st.BestStars or 0)) or ""
+			r = row(known and 70 or 52)
+			text(r, ("%s · <font color='#9ADFFF'>%s</font> · %s\n%s%s"):format(name, Biomes.Regions[regionId].Short, table.concat(cells, " · "), line2, line3 ~= "" and ("\n" .. line3) or ""), 0, 1)
 		end
-		local known = p.dex[job .. "|None"] or p.dex[job .. "|Golden"] or p.dex[job .. "|Giant"] or p.dex[job .. "|Rainbow"]
-		local name = known and jd.Label or "<font color='#8090A0'>Silhouette inconnue</font>"
-		local locked = p.baits and p.baits[jd.Bait] == false
-		local hint = ("Indice : appât %s%s"):format(bait.Label, locked and (" (débloqué par le " .. (Catalog.building(bait.Unlock) or {}).Label .. ")") or "")
-		text(r, name .. " · " .. table.concat(cells, " · ") .. "\n" .. hint, 0, 1)
 	end
+	if shown == 0 then text(row(36), "Aucun profil ne correspond à ces filtres.", 0, 1, GREY) end
 end
 
+-- ===== Exploration : niveau, nage, regions, objectifs, succes =====
+function render.EXPLORATION(p)
+	local ex = p.explore
+	if not ex then
+		title.Text = "Exploration"
+		return
+	end
+	title.Text = ("Explorateur niveau %d%s"):format(ex.Level, ex.Level < ex.Max and (" · " .. ex.XP .. "/" .. ex.Next .. " XP") or " (max)")
+	text(row(30), ("Nage : vitesse %d · sprint %d · endurance %d · distance nagée %d m"):format(ex.Swim.Speed, ex.Swim.SprintSpeed, ex.Swim.Stamina, ex.Distance), 0, 1, Color3.fromRGB(180, 230, 255))
+	header("Régions (bouton CARTE pour voyager)")
+	for _, ri in ipairs(ex.Regions) do
+		local r = Biomes.Regions[ri.Id]
+		local status = not ri.Discovered and "<font color='#8090A0'>non découverte</font>"
+			or (ri.CanFish and "<font color='#7CFF9A'>pêche ouverte</font>" or "<font color='#FF9A7C'>pêche verrouillée</font>")
+		local row1 = row(46)
+		text(row1, ("<b>%s</b> · %s · complétée à %d %%\nConditions : %s · %s"):format(ri.Discovered and r.Label or "???", status, ri.Completion, ri.Conditions, ri.Discovered and r.Text or "nage jusqu'à elle"), 0, 1)
+		if ri.Discovered then
+			local parts = {}
+			for _, o in ipairs(ri.Objectives) do
+				table.insert(parts, ("<font color='%s'>%s%s</font>"):format(o.Done and "#7CFF9A" or "#C8D2DC", o.Text, o.Progress and (" " .. o.Progress) or ""))
+			end
+			text(row(40), table.concat(parts, " · "), 0, 1)
+		end
+	end
+	header("Succès")
+	local parts = {}
+	for _, a in ipairs(ex.Achievements) do
+		local def = Biomes.Achievements[a.Id]
+		table.insert(parts, ("<font color='%s'>%s</font>"):format(a.Done and "#7CFF9A" or "#8090A0", def.Label .. (a.Done and "" or (" (" .. def.Text .. ")"))))
+	end
+	text(row(70), table.concat(parts, " · "), 0, 1)
+end
+
+local lastTab
 function redraw()
-	local keep = list.CanvasPosition
+	local keep = current == lastTab and list.CanvasPosition or Vector2.zero -- changement d'onglet : retour en haut
+	lastTab = current
 	clear()
 	order = 0
 	task.defer(function() list.CanvasPosition = keep end) -- le rafraichissement periodique garde la position de lecture
@@ -363,7 +466,7 @@ end
 
 for i, name in ipairs(tabs) do
 	local b = make("TextButton", {
-		Name = name, Size = UDim2.fromOffset(118, 28), Position = UDim2.new(1, -132, 0, 70 + (i - 1) * 30), Text = name, TextScaled = true,
+		Name = name, Size = UDim2.fromOffset(118, 24), Position = UDim2.new(1, -132, 0, 64 + (i - 1) * 26), Text = name, TextScaled = true,
 		Font = Enum.Font.FredokaOne, BackgroundColor3 = LIGHT, TextColor3 = DARK,
 	}, gui)
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)

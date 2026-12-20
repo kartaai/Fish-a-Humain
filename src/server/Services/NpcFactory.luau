@@ -5,6 +5,7 @@ local shared = ReplicatedStorage:WaitForChild("FishAHuman")
 local Config = require(shared:WaitForChild("Config"))
 local Catalog = require(shared:WaitForChild("Catalog"))
 local HumanFactory = require(script.Parent:WaitForChild("HumanFactory"))
+local Biomes = require(shared:WaitForChild("Biomes"))
 
 local NpcFactory = {}
 
@@ -13,7 +14,8 @@ function NpcFactory.build(traits)
 	local def = Config.Jobs[traits.Job]
 	local mutation = Catalog.find(Catalog.Mutations, traits.Mutation)
 	local rarity = Catalog.find(Catalog.Rarities, traits.Rarity)
-	local bodyColor = (mutation and mutation.Color) or def.Color
+	local sp = Biomes.species(traits.Secret or traits.Spec or "")
+	local bodyColor = (mutation and mutation.Color) or (sp and sp.Color) or def.Color
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = Color3.fromRGB(245, 205, 160)
 	for _, k in ipairs({ "TorsoColor", "LeftArmColor", "RightArmColor", "LeftLegColor", "RightLegColor" }) do
@@ -24,7 +26,7 @@ function NpcFactory.build(traits)
 		desc.LeftLegColor, desc.RightLegColor = Color3.fromRGB(255, 230, 60), Color3.fromRGB(255, 120, 60)
 	end
 	local model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R6)
-	model.Name = def.Label
+	model.Name = sp and sp.Label or def.Label
 	local root, humanoid, head = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid"), model:WaitForChild("Head")
 	humanoid.WalkSpeed = 8
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -34,7 +36,12 @@ function NpcFactory.build(traits)
 	hat.Parent = model
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1, weld.Parent = head, hat, hat
-	if mutation and mutation.Id == "Golden" then
+	if traits.Secret then
+		-- secret : aura lumineuse
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Parent = sp.Color, 16, 3, root
+	end
+	if mutation and (mutation.Id == "Golden" or mutation.Id == "Magma" or mutation.Id == "Cyber") then
 		for _, p in ipairs(model:GetChildren()) do
 			if p:IsA("BasePart") and p ~= root and p ~= head then p.Material = Enum.Material.Neon end
 		end

@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("FishAHuman")
 local Config = require(shared:WaitForChild("Config"))
 local Catalog = require(shared:WaitForChild("Catalog"))
+local CC = require(shared:WaitForChild("CivCatalog"))
 local HumanFactory = require(script.Parent:WaitForChild("HumanFactory"))
 local NpcFactory = require(script.Parent:WaitForChild("NpcFactory"))
 
@@ -229,6 +230,25 @@ function City.render(session)
 			text = def.Label .. " · manque " .. table.concat(parts, ", ")
 		end
 		label(body, text, Vector3.new(0, 6, 0), b.active and Color3.new(1, 1, 1) or Color3.fromRGB(210, 210, 230))
+	end
+
+	-- P4 : batiments de la civilisation construits, sur un anneau a l'interieur du terrarium (nom et niveau affiches)
+	local ring = { 15, 60, 120, 165, 180, 345 }
+	local k = 0
+	for _, bid in ipairs(CC.BuildingOrder) do
+		local def = CC.Buildings[bid]
+		if not def.Legacy then
+			k += 1
+			local lvl = profile.Civ and profile.Civ.Levels and profile.Civ.Levels[bid] or 0
+			local angle = math.rad(ring[k] or 0)
+			local p = c + Vector3.new(math.cos(angle) * 46, 0, math.sin(angle) * 46)
+			if lvl > 0 then
+				local h = 3 + lvl
+				local body = block(static, "Civ_" .. bid, Vector3.new(6, h, 6), CFrame.new(p + Vector3.new(0, h / 2 + 0.4, 0)), Color3.fromRGB(120, 170, 220))
+				block(static, "Civ_" .. bid .. "Roof", Vector3.new(7, 0.8, 7), CFrame.new(p + Vector3.new(0, h + 0.8, 0)), Color3.fromRGB(70, 110, 170))
+				label(body, ("%s · niv %d"):format(def.Label, lvl), Vector3.new(0, h / 2 + 3, 0), Color3.fromRGB(190, 230, 255))
+			end
+		end
 	end
 
 	-- Decorations

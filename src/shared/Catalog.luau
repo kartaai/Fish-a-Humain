@@ -13,6 +13,8 @@ Catalog.Mutations = {
 	{ Id = "Giant", Label = "Géant", Weight = 3, Mult = 1.5, Scale = 1.5 },
 	{ Id = "Rainbow", Label = "Arc-en-ciel", Weight = 1, Mult = 3, Color = Color3.fromRGB(255, 90, 200) },
 }
+-- P5 : mutations exclusives des regions (Weight 0 : jamais tirees hors de leur region)
+for _, m in ipairs(require(script.Parent:WaitForChild("Biomes")).Mutations) do table.insert(Catalog.Mutations, m) end
 -- Personnalite : effet sur la peche (F03)
 Catalog.Personalities = {
 	{ Id = "Curious", Label = "Curieux", Weight = 30, Notice = 12, Hint = "remarque l'appât de plus loin" },

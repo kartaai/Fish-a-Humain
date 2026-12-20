@@ -6,9 +6,10 @@ local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local Progression = require(script.Parent:WaitForChild("Progression"))
+local Exploration = require(script.Parent:WaitForChild("Exploration"))
 
 local ProfileStore = {}
-ProfileStore.Version = 3
+ProfileStore.Version = 4
 ProfileStore.LockSeconds = 120
 local STORE_NAME = RunService:IsStudio() and "FAH_Profiles_Test" or "FAH_Profiles_v1" -- donnees de test isolees
 local serverId = game.JobId ~= "" and game.JobId or ("studio-" .. HttpService:GenerateGUID(false))
@@ -54,6 +55,8 @@ function ProfileStore.newProfile()
 		LastSeen = os.time(),
 		LastRate = 0, -- revenu par seconde au dernier enregistrement (revenus hors ligne)
 		-- P4 : Civ (age, ressources, batiments, technologies, fabrications, evenements) est cree par Civilization.ensure
+		Explore = Exploration.newExplore(), -- P5 : exploration (decouvertes, objectifs, succes, nage)
+		DexStats = {}, -- P5 : [espece] = { Count, BestMult, BestSize, BestStars, Rarities, Mutations }
 	}
 end
 
@@ -81,6 +84,40 @@ local function migrate(p)
 		-- v2 (P3) -> v3 (P4) : ajout de la civilisation (age 1, ressources a zero, LastTick = maintenant :
 		-- aucune production retroactive). Ville, habitants, captures et equipement restent intacts.
 		p.Version = 3
+	end
+	if p.Version < 4 then
+		-- v3 (P4) -> v4 (P5) : exploration a zero (aucune decouverte, XP et recompenses a gagner une seule fois).
+		-- Les anciennes cles du HumanDex ("Farmer|Golden") restent valables telles quelles. Les statistiques du
+		-- HumanDex sont reconstruites a partir de l'historique : nombre de captures par metier, meilleure rarete
+		-- connue, et habitants encore possedes (taille, multiplicateur). Les fiches anciennes recoivent Region = "Start".
+		local dexStats = {}
+		local sizes = { Petit = 1, Moyen = 2, Grand = 3 }
+		local rarityByStars = { "Common", "Rare", "Epic", "Legendary" }
+		for key, stars in pairs(p.Dex or {}) do
+			local job, mut = string.match(key, "^(.-)|(.+)$")
+			if job then
+				local d = dexStats[job] or { Count = 0, BestMult = 0, BestSize = 0, BestStars = 0, Rarities = {}, Mutations = {} }
+				dexStats[job] = d
+				local s = tonumber(stars) or 1
+				d.BestStars = math.max(d.BestStars, s)
+				d.Rarities[rarityByStars[math.clamp(s, 1, 4)]] = true
+				d.Mutations[mut] = true
+			end
+		end
+		for job, n in pairs((p.Stats and p.Stats.ByJob) or {}) do
+			if dexStats[job] then dexStats[job].Count = math.max(dexStats[job].Count, tonumber(n) or 0) end
+		end
+		for _, f in pairs(p.Humans or {}) do
+			f.Region = f.Region or "Start"
+			local d = dexStats[f.Job]
+			if d then
+				d.Count = math.max(d.Count, 1)
+				d.BestSize = math.max(d.BestSize, sizes[f.Size] or 0)
+			end
+		end
+		p.DexStats = dexStats
+		p.Explore = Exploration.newExplore()
+		p.Version = 4
 	end
 	for k, v in pairs(fresh) do
 		if p[k] == nil then p[k] = v end
