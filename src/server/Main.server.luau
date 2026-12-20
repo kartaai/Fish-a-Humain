@@ -1,4 +1,4 @@
--- Fish a Human! P2 · serveur : plage, PNJ, peche, tension, capture, ville, economie, sauvegarde.
+-- Fish a Human! P3 · serveur : plage, PNJ, peche, tension, capture, ville, economie, sauvegarde.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -6,11 +6,14 @@ local HttpService = game:GetService("HttpService")
 local shared = ReplicatedStorage:WaitForChild("FishAHuman")
 local Config = require(shared:WaitForChild("Config"))
 local Catalog = require(shared:WaitForChild("Catalog"))
+local FC = require(shared:WaitForChild("FishingCatalog"))
 local services = script.Parent:WaitForChild("Services")
 local HumanFactory = require(services:WaitForChild("HumanFactory"))
 local NpcFactory = require(services:WaitForChild("NpcFactory"))
 local City = require(services:WaitForChild("City"))
 local ProfileStore = require(services:WaitForChild("ProfileStore"))
+local Rules = require(services:WaitForChild("FishingRules"))
+local Progression = require(services:WaitForChild("Progression"))
 local B, Z, E = Config.Beach, Config.Zone, Catalog.Economy
 
 local remotes = Instance.new("Folder")
@@ -76,8 +79,8 @@ local function forgetNpc(npc)
 	local i = table.find(npcs, npc)
 	if i then table.remove(npcs, i) end
 end
-local function makeNpc(job)
-	local npc = NpcFactory.build(HumanFactory.rollTraits(job))
+local function makeNpc(job, traits)
+	local npc = NpcFactory.build(traits or HumanFactory.rollTraits(job))
 	local model, humanoid = npc.model, npc.humanoid
 	model.Parent = world
 	model:PivotTo(CFrame.new(randomBeachPoint() + Vector3.new(0, 4, 0)))
@@ -129,13 +132,21 @@ local function snapshot(s)
 	local districtPrice = City.districtPrice(p)
 	local baits = {}
 	for name in pairs(Config.Baits) do baits[name] = City.baitUnlocked(p, name) end
-	local rod = Catalog.Rods[p.Rod]
-	local nextRod = Catalog.Rods[p.Rod + 1]
+	local rods = {}
+	for _, id in ipairs(FC.RodOrder) do
+		local r = FC.Rods[id]
+		table.insert(rods, { Id = id, Owned = p.OwnedRods[id] == true, Equipped = p.EquippedRod == id, Locked = p.Fisher.Level < r.Level })
+	end
+	local cons = {}
+	for _, id in ipairs(FC.ConsumableOrder) do
+		table.insert(cons, { Id = id, Count = p.Consumables[id] or 0, Locked = p.Fisher.Level < FC.Consumables[id].Level })
+	end
 	return {
 		phase = "profile", coins = math.floor(p.Coins), rate = City.ratePerSecond(p) * 60, installed = installed, reserve = reserve,
 		slots = City.slotCount(p), districts = p.Districts, districtPrice = districtPrice,
 		nextDistrict = Catalog.Districts[p.Districts + 1] and Catalog.Districts[p.Districts + 1].Label or nil,
-		rod = rod.Label, nextRod = nextRod and { Label = nextRod.Label, Price = nextRod.Price } or nil,
+		rod = FC.Rods[p.EquippedRod].Label, rods = rods, consumables = cons, special = s.special,
+		fisher = { Level = p.Fisher.Level, XP = p.Fisher.XP, Next = FC.xpToNext(p.Fisher.Level), Max = FC.MaxLevel }, stats = p.Stats, missions = p.Missions,
 		decor = #p.Decor, decorMax = #Catalog.DecorSpots, humans = humans, buildings = buildings, dex = p.Dex, baits = baits,
 		bait = s.bait, plotX = s.plotPos and s.plotPos.X, plotZ = s.plotPos and s.plotPos.Z, saveMode = s.readOnly and "off" or ProfileStore.Mode,
 		captures = p.Captures,
@@ -247,7 +258,28 @@ local function flyToCity(player, s, npc, id, slotIndex)
 	sendProfile(player)
 end
 
-local function capture(player, s, a)
+local function unlockedFn(s)
+	return function(bait) return City.baitUnlocked(s.profile, bait) end
+end
+
+-- Plusieurs messages a la suite, lisibles l'un apres l'autre
+local function msgSeq(player, lines)
+	task.spawn(function()
+		for i, t in ipairs(lines) do
+			if i > 1 then task.wait(2.6) end
+			msg(player, t)
+		end
+	end)
+end
+
+local function difficultyLabel(diff)
+	local score = diff.Pull / 0.1 + 6 / diff.SurgeEvery + (diff.Need - 1) * 3
+	if score < 1.6 then return "facile" elseif score < 3 then return "moyenne" elseif score < 4.5 then return "difficile" end
+	return "très difficile"
+end
+
+-- result = { grade, zoneRatio, clean, seconds } (nil pour une prise de test)
+local function capture(player, s, a, result)
 	if a.done then return end
 	a.done = true
 	local npc = a.npc
@@ -257,87 +289,185 @@ local function capture(player, s, a)
 	if s.attempt == a then s.attempt = nil end
 	s.holding = false
 	StateRemote:FireClient(player, { phase = "idle" })
+	result = result or { grade = FC.Grades[#FC.Grades], zoneRatio = 0, clean = false, seconds = 0 }
 	local p = s.profile
+	local g = result.grade
 	p.Captures += 1
-	local fiche = HumanFactory.makeFiche(npc.traits)
-	local mult = HumanFactory.multiplier(fiche)
-	local count = 0
-	for _ in pairs(p.Humans) do count += 1 end
-	if count >= E.MaxHumans then
-		local coins = math.floor(E.CaptureCoins * mult * 3)
-		addCoins(s, coins)
-		npc.model:Destroy()
-		msg(player, ("Ville et réserve pleines : %s échangé contre %d coquillages."):format(HumanFactory.title(fiche), coins))
-		return sendProfile(player)
+	-- Chance de la canne + bonus de l'appat : peut ameliorer la rarete d'un cran ; ver arc-en-ciel : mutation
+	local traits = table.clone(npc.traits)
+	local extras = {}
+	local baitP = a.baitProfile
+	local before = traits.Rarity
+	traits.Rarity = Rules.rollUpgrade(traits.Rarity, Rules.rodEffects(p.EquippedRod).UpgradeChance + (baitP and baitP.RarityBonus or 0))
+	if traits.Rarity ~= before then table.insert(extras, "Coup de chance : rareté améliorée d'une étoile !") end
+	if baitP and baitP.Def.MutationChance and traits.Mutation == "None" and math.random() < baitP.Def.MutationChance then
+		traits.Mutation = Rules.rollMutation()
+		table.insert(extras, "Le ver arc-en-ciel a provoqué une mutation !")
 	end
-	p.Humans[fiche.Id] = fiche
-	local coins = math.max(1, math.floor(E.CaptureCoins * mult))
-	addCoins(s, coins)
-	local key = HumanFactory.dexKey(fiche)
+	local fiche = HumanFactory.makeFiche(traits)
+	local mult = HumanFactory.multiplier(fiche)
 	local stars = Catalog.find(Catalog.Rarities, fiche.Rarity).Stars
+	local key = HumanFactory.dexKey(fiche)
 	local isNew = p.Dex[key] == nil
 	p.Dex[key] = math.max(p.Dex[key] or 0, stars)
 	if isNew then addCoins(s, E.DexBonus) end
-	local text = ("Capture ! %s · +%d coquillages%s"):format(HumanFactory.title(fiche), coins, isNew and (" · Nouveau profil HumanDex +" .. E.DexBonus) or "")
-	local slot = s.plotPos and City.freeSlot(p)
-	if slot then
-		p.Slots[tostring(slot)] = fiche.Id -- reservee avant l'animation : pas de double attribution
-		msg(player, text .. " · direction ta ville !")
-		task.spawn(flyToCity, player, s, npc, fiche.Id, slot)
-	else
+	local coins = math.max(1, math.floor(E.CaptureCoins * mult * g.Mult))
+	addCoins(s, coins)
+	Progression.recordCapture(p, fiche, stars, mult, g.Perfect == true, result.seconds)
+	local xp = Progression.captureXP(stars, fiche.Mutation, g.Mult, isNew)
+	local lines = {}
+	local levelLines = Progression.addXP(p, xp)
+	local missionLines = Progression.onCapture(p, { Job = fiche.Job, Bait = a.baitId, Perfect = g.Perfect == true, Mutation = fiche.Mutation, Stars = stars }, unlockedFn(s))
+	local head = ("Capture %s ! %s · +%d coquillages · +%d XP%s"):format(g.Label, HumanFactory.title(fiche), coins, xp,
+		isNew and (" · Nouveau profil HumanDex +" .. E.DexBonus) or "")
+	local count = 0
+	for _ in pairs(p.Humans) do count += 1 end
+	if count >= E.MaxHumans then
+		local bonus = math.floor(E.CaptureCoins * mult * 3)
+		addCoins(s, bonus)
 		npc.model:Destroy()
-		msg(player, text .. (s.plotPos and " · Ville pleine : garde en réserve (achète un quartier)." or " · Pas de ville libre : garde en réserve."))
+		table.insert(lines, head .. (" · ville et réserve pleines : échangé contre %d coquillages."):format(bonus))
+	else
+		p.Humans[fiche.Id] = fiche
+		local slot = s.plotPos and City.freeSlot(p)
+		if slot then
+			p.Slots[tostring(slot)] = fiche.Id -- reservee avant l'animation : pas de double attribution
+			table.insert(lines, head .. " · direction ta ville !")
+			task.spawn(flyToCity, player, s, npc, fiche.Id, slot)
+		else
+			npc.model:Destroy()
+			table.insert(lines, head .. (s.plotPos and " · Ville pleine : garde en réserve." or " · Pas de ville libre : garde en réserve."))
+		end
 	end
+	for _, t in ipairs(extras) do table.insert(lines, t) end
+	for _, t in ipairs(missionLines) do table.insert(lines, t) end
+	for _, t in ipairs(levelLines) do table.insert(lines, t) end
+	msgSeq(player, lines)
 	sendProfile(player)
 end
 
 local function runAttempt(player, s, a)
 	local npc = a.npc
-	local traits = npc.traits
-	local pers = Catalog.find(Catalog.Personalities, traits.Personality) or {}
-	local rod = Catalog.Rods[s.profile.Rod]
+	local diff = a.diff
+	local function lost()
+		return not npc.alive or not npc.model.Parent or not player.Parent
+	end
+	-- Approche : un mefiant se lasse plus vite
+	local patience = npc.traits.Personality == "Wary" and 9 or 14
 	local t0 = os.clock()
 	while not a.done do
-		if not npc.alive or not npc.model.Parent or not player.Parent then return release(player, s, a) end
+		if lost() then return release(player, s, a) end
 		local d = ((npc.root.Position - a.bait.Position) * Vector3.new(1, 0, 1)).Magnitude
 		if d < 4 then break end
-		if os.clock() - t0 > (pers.ApproachTime or 14) then
-			return release(player, s, a, "Il a perdu l'intérêt" .. (pers.Id == "Wary" and " (méfiant)" or "") .. ". Réessaie, l'appât est gratuit !")
+		if os.clock() - t0 > patience then
+			return release(player, s, a, "Il a perdu l'intérêt" .. (npc.traits.Personality == "Wary" and " (méfiant)" or "") .. ". Réessaie, l'appât est gratuit !")
 		end
 		npc.humanoid:MoveTo(a.bait.Position)
 		task.wait(0.25)
 	end
 	if a.done then return end
-	a.phase = "hooked"
 	npc.humanoid.WalkSpeed = 0
-	msg(player, "Il a mordu ! Maintiens TIRER pour remonter, relâche pour détendre. Reste dans la zone verte. LÂCHER pour abandonner.")
+	-- Examen : les curieux mordent aussitot, les mefiants hesitent et peuvent refuser
+	if diff.Bite > 0 then
+		a.phase = "examine"
+		StateRemote:FireClient(player, { phase = "examine", time = diff.Bite })
+		msg(player, HumanFactory.title(npc.traits) .. " examine l'appât...")
+		local t = os.clock()
+		while not a.done and os.clock() - t < diff.Bite do
+			if lost() then return release(player, s, a) end
+			task.wait(0.1)
+		end
+		if a.done then return end
+		if math.random() < diff.Refuse then
+			s.profile.Stats.Refusals += 1
+			return release(player, s, a, "Il refuse l'appât. Essaie un appât qu'il aime ou l'appât apaisant (aucun coût).")
+		end
+	end
+	-- L'appat special n'est consomme qu'a la morsure
+	if a.special then
+		local n = s.profile.Consumables[a.special] or 0
+		if n <= 0 then return release(player, s, a, "Plus d'appât spécial en stock.") end
+		s.profile.Consumables[a.special] = n - 1
+		if n - 1 <= 0 and s.special == a.special then s.special = nil end
+		sendProfile(player)
+	end
+	a.phase = "hooked"
+	msg(player, "Il a mordu ! Maintiens TIRER, reste dans la zone verte. Au signal ATTENTION, relâche : il va accélérer.")
 	local assisted = s.profile.Captures == 0
-	local gain = (assisted and 0.2 or 0.12) * rod.Progress * (pers.Progress or 1)
+	local rod = diff.Rod
+	local zMin, zMax = rod.ZoneMin, rod.ZoneMax
+	local center = (zMin + zMax) / 2
+	local gain = (assisted and 0.2 or 0.12) * rod.SpeedMult
+	local need = assisted and 1 or diff.Need
 	local tension, progress, over, slack, acc = 0.3, 0, 0, 0, 0
+	local inZone, total, clean = 0, 0, true
+	local rng = Random.new()
 	local hookedAt = os.clock()
 	local last = hookedAt
+	local nextSurge = assisted and math.huge or hookedAt + 2 + diff.SurgeEvery * rng:NextNumber(0.6, 1.4)
+	local stage, stageEnd = "normal", 0
+	local resist, resistIndex = { 0.35, 0.7 }, 1
 	while not a.done do
 		local now = os.clock()
 		local dt = now - last
 		last = now
-		if not npc.alive or not npc.model.Parent or not player.Parent then return release(player, s, a) end
+		if lost() then return release(player, s, a) end
 		if now - hookedAt > Config.HookTimeout then
+			s.profile.Stats.Escapes += 1
 			return release(player, s, a, "Trop long : il s'est décroché. Relance l'appât quand tu veux.")
 		end
-		if s.holding then tension = math.min(1, tension + 0.55 * dt) else tension = math.max(0, tension - 0.45 * dt) end
-		if tension >= Z.Min and tension <= Z.Max then progress += gain * dt else progress = math.max(0, progress - 0.03 * dt) end
+		-- Phases : resistance (traction forte, il faut viser le centre) puis fatigue (fenetre de recompense)
+		if stage == "normal" and not assisted and resist[resistIndex] and progress / need >= resist[resistIndex] then
+			stage, stageEnd = "resist", now + 3
+			resistIndex += 1
+		elseif stage == "resist" and now >= stageEnd then
+			stage, stageEnd = "tired", now + 2.5
+		elseif stage == "tired" and now >= stageEnd then
+			stage = "normal"
+		end
+		-- Accelerations : annoncees (ATTENTION) puis subies ; jamais pendant la fatigue
+		if stage == "tired" and nextSurge - now < diff.SurgeWarn then nextSurge = now + diff.SurgeWarn + 0.5 end
+		local surging = now >= nextSurge and now < nextSurge + diff.SurgeLength
+		local warning = now >= nextSurge - diff.SurgeWarn and now < nextSurge
+		if now >= nextSurge + diff.SurgeLength then nextSurge = now + diff.SurgeEvery * rng:NextNumber(0.6, 1.4) end
+		local pull = math.min(Rules.MaxPull, diff.Pull * (stage == "resist" and 1.8 or stage == "tired" and 0.3 or 1)) * (assisted and 0.5 or 1)
+		tension += ((s.holding and Rules.Reel or -Rules.Relax) + pull + (surging and diff.SurgeForce or 0)) * dt
+		tension = math.clamp(tension, 0, 1)
+		local inZ = tension >= zMin and tension <= zMax
+		local g = gain * (stage == "tired" and 1.6 or 1)
+		if stage == "resist" and math.abs(tension - center) > 0.06 then g *= 0.4 end
+		if inZ then
+			progress += g * dt
+			inZone += dt
+		else
+			progress = math.max(0, progress - 0.03 * dt)
+		end
+		total += dt
+		if tension > 0.9 or tension < 0.1 then clean = false end
 		over = tension > 0.9 and over + dt or math.max(0, over - dt)
 		slack = tension < 0.1 and slack + dt or math.max(0, slack - dt)
 		if not assisted then
-			if over > rod.Break then return release(player, s, a, "La ligne a cassé ! Relâche avant la zone rouge.") end
-			if slack > rod.Slack then return release(player, s, a, "Il s'est échappé : ligne trop lâche. Maintiens TIRER.") end
+			if over > rod.BreakTime then
+				s.profile.Stats.Breaks += 1
+				return release(player, s, a, "La ligne a cassé ! Relâche avant la zone rouge (une canne plus résistante aide).")
+			end
+			if slack > rod.SlackTime then
+				s.profile.Stats.Escapes += 1
+				return release(player, s, a, "Il s'est échappé : ligne trop lâche. Maintiens TIRER.")
+			end
 		end
 		acc += dt
 		if acc >= 0.1 then
 			acc = 0
-			StateRemote:FireClient(player, { phase = "tension", tension = tension, progress = progress, warn = tension > 0.85, left = Config.HookTimeout - (now - hookedAt) })
+			StateRemote:FireClient(player, {
+				phase = "tension", tension = tension, progress = progress / need, warn = tension > 0.85, left = Config.HookTimeout - (now - hookedAt),
+				zoneMin = zMin, zoneMax = zMax, stage = stage, surge = surging, surgeWarn = warning, zone = total > 0 and inZone / total or 1, clean = clean,
+			})
 		end
-		if progress >= 1 then return capture(player, s, a) end
+		if progress >= need then
+			local ratio = total > 0 and inZone / total or 1
+			return capture(player, s, a, { grade = Rules.grade(ratio, clean), zoneRatio = ratio, clean = clean, seconds = now - hookedAt })
+		end
 		RunService.Heartbeat:Wait()
 	end
 end
@@ -346,6 +476,7 @@ AbandonRemote.OnServerEvent:Connect(function(player)
 	local s = sessions[player]
 	if s and s.attempt then release(player, s, s.attempt, "Ligne ramenée. Tu peux relancer quand tu veux.") end
 end)
+-- Choix d'un appat de base : un appat verrouille n'est jamais retenu. Choisir un appat de base retire l'appat special.
 BaitRemote.OnServerEvent:Connect(function(player, name)
 	local s = sessions[player]
 	if not s or not s.profile or typeof(name) ~= "string" or not Config.Baits[name] then return end
@@ -355,6 +486,7 @@ BaitRemote.OnServerEvent:Connect(function(player, name)
 		msg(player, Config.Baits[name].Label .. " verrouillé : ouvre d'abord le " .. (def and def.Label or unlock) .. ".")
 	else
 		s.bait = name
+		s.special = nil
 	end
 	sendProfile(player)
 end)
@@ -377,19 +509,24 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 		if cur.phase == "approach" then cur.bait.Position = target else msg(player, "Ligne en cours : concentre-toi sur la tension.") end
 		return
 	end
-	local bonus = City.noticeBonus(s.profile)
+	local p = s.profile
+	-- Revalide l'appat au lancer (verrou, stock, niveau)
+	if not City.baitUnlocked(p, s.bait) then s.bait = "Pizza" end
+	local special = s.special
+	if special and ((p.Consumables[special] or 0) <= 0 or p.Fisher.Level < FC.Consumables[special].Level) then
+		special, s.special = nil, nil
+	end
+	local baitP = Rules.baitProfile(s.bait, special, Progression.unlockedJobs(unlockedFn(s)))
+	local bonus = City.noticeBonus(p)
 	local best, bestD, nearOther
 	for _, npc in ipairs(npcs) do
 		if npc.alive and not npc.reservedBy then
 			local d = ((npc.root.Position - target) * Vector3.new(1, 0, 1)).Magnitude
-			local pers = Catalog.find(Catalog.Personalities, npc.traits.Personality) or {}
-			local range = Config.NoticeRange + bonus + (pers.Notice or 0)
-			if d <= range then
-				if Config.Jobs[npc.job].Bait == s.bait then
-					if not bestD or d < bestD then best, bestD = npc, d end
-				else
-					nearOther = nearOther or npc
-				end
+			local range = Rules.noticeRange(npc.traits, baitP, bonus)
+			if range > 0 and d <= range then
+				if not bestD or d < bestD then best, bestD = npc, d end
+			elseif d <= Config.NoticeRange then
+				nearOther = nearOther or npc
 			end
 		end
 	end
@@ -399,9 +536,12 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 		return msg(player, "Personne n'est attiré par cet appât ici." .. hint)
 	end
 	best.reservedBy = player
-	local bait = block("Bait", Vector3.new(1.6, 1.6, 1.6), target, Config.Baits[s.bait].Color, 0, false, world, Enum.PartType.Ball)
+	local color = special and Color3.fromRGB(255, 230, 90) or Config.Baits[s.bait].Color
+	local bait = block("Bait", Vector3.new(1.6, 1.6, 1.6), target, color, 0, false, world, Enum.PartType.Ball)
 	bait:SetAttribute("Owner", player.UserId)
 	local a = { id = HttpService:GenerateGUID(false), npc = best, bait = bait, phase = "approach", done = false }
+	a.baitProfile, a.special, a.baitId = baitP, special, special or s.bait
+	a.diff = Rules.difficulty(best.traits, p.EquippedRod, baitP)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local anchor = root and root:FindFirstChild("LineAnchor")
 	if anchor then
@@ -417,7 +557,8 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	s.holding = false
 	StateRemote:FireClient(player, { phase = "approach" })
 	local pers = Catalog.find(Catalog.Personalities, best.traits.Personality)
-	msg(player, ("Appât lancé vers %s (%s : %s). Tu peux le déplacer en touchant ailleurs."):format(HumanFactory.title(best.traits), pers.Label, pers.Hint))
+	msg(player, ("Appât lancé vers %s (%s : %s) · difficulté %s. Tu peux le déplacer en touchant ailleurs."):format(
+		HumanFactory.title(best.traits), pers.Label, pers.Hint, difficultyLabel(a.diff)))
 	task.spawn(runAttempt, player, s, a)
 end)
 
@@ -472,12 +613,64 @@ function handlers.installAll(player, s)
 	refresh(player)
 	checkBuildings(player, s)
 end
-function handlers.buyRod(player, s)
-	local nextRod = Catalog.Rods[s.profile.Rod + 1]
-	if not nextRod then return msg(player, "Tu as déjà la meilleure canne.") end
-	if not spend(player, s, nextRod.Price) then return end
-	s.profile.Rod += 1
-	msg(player, nextRod.Label .. " achetée : remontée plus rapide, ligne plus solide.")
+-- Cannes : achat (niveau requis, une seule fois), puis equipement d'une canne possedee
+function handlers.buyRod(player, s, id)
+	local p = s.profile
+	local def = type(id) == "string" and FC.Rods[id]
+	if not def then return end
+	if p.OwnedRods[id] then return msg(player, "Tu possèdes déjà cette canne.") end
+	if p.Fisher.Level < def.Level then return msg(player, ("%s : niveau de pêcheur %d requis."):format(def.Label, def.Level)) end
+	if s.attempt then return msg(player, "Termine d'abord ta prise en cours.") end
+	if not spend(player, s, def.Price) then return end
+	p.OwnedRods[id] = true
+	p.EquippedRod = id
+	msg(player, def.Label .. " achetée et équipée.")
+	sendProfile(player)
+end
+function handlers.equipRod(player, s, id)
+	local p = s.profile
+	if type(id) ~= "string" or not p.OwnedRods[id] or not FC.Rods[id] then return end
+	if s.attempt then return msg(player, "Termine d'abord ta prise en cours.") end
+	p.EquippedRod = id
+	msg(player, FC.Rods[id].Label .. " équipée.")
+	sendProfile(player)
+end
+-- Consommables : achat par lot de 1, equipement (prioritaire sur l'appat de base tant qu'il en reste)
+function handlers.buyConsumable(player, s, id)
+	local p = s.profile
+	local def = type(id) == "string" and FC.Consumables[id]
+	if not def then return end
+	if p.Fisher.Level < def.Level then return msg(player, ("%s : niveau de pêcheur %d requis."):format(def.Label, def.Level)) end
+	if not spend(player, s, def.Price) then return end
+	p.Consumables[id] = (p.Consumables[id] or 0) + 1
+	msg(player, ("%s +1 (stock %d)."):format(def.Label, p.Consumables[id]))
+	sendProfile(player)
+end
+function handlers.equipSpecial(player, s, id)
+	local p = s.profile
+	if id == nil or id == false then
+		s.special = nil
+		return sendProfile(player)
+	end
+	local def = type(id) == "string" and FC.Consumables[id]
+	if not def then return end
+	if p.Fisher.Level < def.Level then return msg(player, def.Label .. " verrouillé (niveau " .. def.Level .. ").") end
+	if (p.Consumables[id] or 0) <= 0 then return msg(player, "Aucun " .. def.Label .. " en stock.") end
+	s.special = id
+	msg(player, def.Label .. " prêt : " .. def.Hint .. ". Consommé seulement à la morsure.")
+	sendProfile(player)
+end
+function handlers.rerollMission(player, s, id)
+	local p = s.profile
+	if type(id) ~= "number" then return end
+	local found = false
+	for _, m in ipairs(p.Missions) do
+		if m.Id == id then found = true end
+	end
+	if not found then return end
+	if not spend(player, s, FC.MissionRerollPrice) then return end
+	Progression.reroll(p, id, unlockedFn(s))
+	msg(player, "Mission remplacée.")
 	sendProfile(player)
 end
 function handlers.buyDistrict(player, s)
@@ -562,6 +755,7 @@ local function startSession(player)
 		end
 	end
 	claimPlot(s)
+	Progression.fillMissions(profile, function(bait) return City.baitUnlocked(profile, bait) end)
 	s.charConn = player.CharacterAdded:Connect(function(char) setupCharacter(player, char) end)
 	if player.Character then task.spawn(setupCharacter, player, player.Character) end
 	refresh(player)
@@ -667,6 +861,29 @@ if RunService:IsStudio() then
 			snap.dexCount = 0
 			for _ in pairs(s.profile.Dex) do snap.dexCount += 1 end
 			return HttpService:JSONEncode(snap)
+		elseif cmd == "spawn" then -- PNJ aux traits imposes sur la plage : a1 = metier, a2 = table de traits
+			local traits = HumanFactory.rollTraits(a1 or "Farmer")
+			for k, v in pairs(a2 or {}) do traits[k] = v end
+			for _, npc in ipairs(npcs) do
+				if npc.alive and not npc.reservedBy and npc.job == traits.Job then npc.alive = false npc.model:Destroy() forgetNpc(npc) end
+			end
+			makeNpc(traits.Job, traits)
+			return HumanFactory.title(traits) .. " " .. traits.Personality .. " " .. traits.Size
+		elseif cmd == "xp" then
+			local lines = Progression.addXP(s.profile, tonumber(a1) or 0)
+			sendProfile(player)
+			return table.concat(lines, " | ")
+		elseif cmd == "give" then
+			s.profile.Consumables[a1] = (s.profile.Consumables[a1] or 0) + (tonumber(a2) or 1)
+			sendProfile(player)
+			return s.profile.Consumables[a1]
+		elseif cmd == "legacy" then -- ecrit un profil au format P2 (v1) puis recharge : test de migration
+			local old = endSession(player)
+			ProfileStore.writeRaw(player.UserId, a1)
+			startSession(player)
+			return "migre"
+		elseif cmd == "profile" then
+			return HttpService:JSONEncode(s.profile)
 		elseif cmd == "fill" then -- remplit la ville de a1 habitants aleatoires (test de charge 30 habitants)
 			for i = 1, tonumber(a1) or 1 do
 				local f = HumanFactory.makeFiche(HumanFactory.rollTraits(Config.JobOrder[(i - 1) % #Config.JobOrder + 1]))

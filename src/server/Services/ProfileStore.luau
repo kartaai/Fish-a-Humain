@@ -5,9 +5,10 @@
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
+local Progression = require(script.Parent:WaitForChild("Progression"))
 
 local ProfileStore = {}
-ProfileStore.Version = 1
+ProfileStore.Version = 2
 ProfileStore.LockSeconds = 120
 local STORE_NAME = RunService:IsStudio() and "FAH_Profiles_Test" or "FAH_Profiles_v1" -- donnees de test isolees
 local serverId = game.JobId ~= "" and game.JobId or ("studio-" .. HttpService:GenerateGUID(false))
@@ -36,7 +37,13 @@ function ProfileStore.newProfile()
 		Humans = {}, -- [Id] = fiche
 		Slots = {}, -- [index] = Id (place occupee dans la ville)
 		Districts = 1,
-		Rod = 1,
+		OwnedRods = { Wood = true }, -- P3 : cannes possedees
+		EquippedRod = "Wood",
+		Consumables = {}, -- [id] = nombre
+		Fisher = { Level = 1, XP = 0 },
+		Stats = Progression.newStats(),
+		Missions = {},
+		MissionSeq = 0,
 		Decor = {}, -- liste d'identifiants de decor, dans l'ordre des emplacements
 		Dex = {}, -- [Job|Mutation] = os.time() de la decouverte
 		Opened = {}, -- [batiment] = true apres la premiere ouverture (bonus unique, deblocage d'appats)
@@ -54,8 +61,26 @@ local function migrate(p)
 	if type(p) ~= "table" then return nil end
 	p.Version = p.Version or 1
 	local fresh = ProfileStore.newProfile()
+	if p.Version < 2 then
+		-- v1 (P2) -> v2 (P3) : la canne numerotee devient un inventaire de cannes ; l'historique de captures
+		-- est converti en experience (20 par capture, paliers et cadeaux compris). Rien n'est remis a zero.
+		local ids = { "Wood", "Reinforced", "Pro" }
+		local r = math.clamp(tonumber(p.Rod) or 1, 1, #ids)
+		p.OwnedRods, p.EquippedRod, p.Rod = {}, ids[r], nil
+		for i = 1, r do p.OwnedRods[ids[i]] = true end
+		p.Consumables = p.Consumables or {}
+		p.Stats = Progression.newStats()
+		p.Stats.Captures = tonumber(p.Captures) or 0
+		p.Fisher = { Level = 1, XP = 0 }
+		p.Coins = tonumber(p.Coins) or 0
+		Progression.addXP(p, 20 * p.Stats.Captures)
+		p.Version = 2
+	end
 	for k, v in pairs(fresh) do
 		if p[k] == nil then p[k] = v end
+	end
+	for k, v in pairs(fresh.Stats) do
+		if p.Stats[k] == nil then p.Stats[k] = v end
 	end
 	return p
 end
@@ -122,6 +147,11 @@ function ProfileStore.save(userId, profile, release)
 end
 
 -- Test Studio uniquement : efface un profil de la memoire
+-- Test Studio uniquement : ecrit un profil brut (ex. ancien format) dans la memoire
+function ProfileStore.writeRaw(userId, data)
+	memory[keyFor(userId)] = HttpService:JSONEncode(data)
+end
+
 function ProfileStore.wipeMemory(userId)
 	memory[keyFor(userId)] = nil
 end

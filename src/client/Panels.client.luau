@@ -1,9 +1,10 @@
--- Fish a Human! P2 · panneaux provisoires : Ville (habitants, batiments), Boutique, HumanDex.
+-- Fish a Human! P3 · panneaux provisoires : Peche (niveau, cannes, appats speciaux, missions), Ville, Boutique, HumanDex.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("FishAHuman")
 local Config = require(shared:WaitForChild("Config"))
 local Catalog = require(shared:WaitForChild("Catalog"))
+local FC = require(shared:WaitForChild("FishingCatalog"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local StateRemote, RequestRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Request")
 local player = Players.LocalPlayer
@@ -17,7 +18,7 @@ end
 local DARK, LIGHT, ACCENT = Color3.fromRGB(20, 50, 80), Color3.fromRGB(240, 245, 250), Color3.fromRGB(255, 200, 40)
 local gui = make("ScreenGui", { Name = "FAHPanels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
 
-local tabs = { "VILLE", "BOUTIQUE", "HUMANDEX" }
+local tabs = { "PÊCHE", "VILLE", "BOUTIQUE", "HUMANDEX" }
 local current, profile
 local tabButtons = {}
 local panel = make("Frame", {
@@ -77,6 +78,57 @@ local function hex(c)
 end
 
 local render = {}
+local GREY = Color3.fromRGB(150, 150, 160)
+local function statLine(def)
+	local parts = {}
+	for _, k in ipairs(FC.StatOrder) do table.insert(parts, FC.StatLabels[k]:sub(1, 4) .. " " .. def[k]) end
+	return table.concat(parts, " · ")
+end
+render["PÊCHE"] = function(p)
+	local f = p.fisher
+	title.Text = ("Pêcheur niveau %d · %d/%d XP"):format(f.Level, f.XP, f.Next)
+	local r = row(14)
+	r.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+	make("Frame", { Size = UDim2.fromScale(math.clamp(f.XP / math.max(1, f.Next), 0, 1), 1), BackgroundColor3 = ACCENT, BorderSizePixel = 0 }, r)
+	header("Missions (" .. FC.MissionRerollPrice .. " 🐚 pour en changer une)")
+	for _, m in ipairs(p.missions) do
+		r = row(46)
+		text(r, ("%s <font color='#FFE08A'>%d/%d</font>\n+%d 🐚 · +%d XP"):format(m.Text, m.Progress, m.Count, m.Coins, m.XP), 0, 0.72)
+		button(r, "CHANGER", 0.72, 0.28, Color3.fromRGB(230, 230, 240), function() RequestRemote:FireServer("rerollMission", m.Id) end)
+	end
+	header("Cannes (équipée : " .. p.rod .. ")")
+	for _, rod in ipairs(p.rods) do
+		local def = FC.Rods[rod.Id]
+		r = row(48)
+		text(r, ("<b>%s</b>\n%s"):format(def.Label, statLine(def)), 0, 0.68)
+		if rod.Equipped then
+			text(r, "ÉQUIPÉE", 0.68, 0.32, Color3.fromRGB(124, 255, 154), Enum.TextXAlignment.Center)
+		elseif rod.Owned then
+			button(r, "ÉQUIPER", 0.68, 0.32, Color3.fromRGB(180, 230, 255), function() RequestRemote:FireServer("equipRod", rod.Id) end)
+		elseif rod.Locked then
+			text(r, "🔒 niveau " .. def.Level, 0.68, 0.32, GREY, Enum.TextXAlignment.Center)
+		else
+			button(r, def.Price .. " 🐚", 0.68, 0.32, p.coins >= def.Price and ACCENT or GREY, function() RequestRemote:FireServer("buyRod", rod.Id) end)
+		end
+	end
+	header("Appâts spéciaux (consommés à la morsure)")
+	for _, cs in ipairs(p.consumables) do
+		local def = FC.Consumables[cs.Id]
+		r = row(48)
+		text(r, ("<b>%s</b> ×%d%s\n%s"):format(def.Label, cs.Count, p.special == cs.Id and " <font color='#7CFF9A'>(prêt)</font>" or "", def.Hint), 0, 0.56)
+		if cs.Locked then
+			text(r, "🔒 niveau " .. def.Level, 0.56, 0.44, GREY, Enum.TextXAlignment.Center)
+		else
+			button(r, "UTILISER", 0.56, 0.22, cs.Count > 0 and Color3.fromRGB(180, 230, 255) or GREY, function() RequestRemote:FireServer("equipSpecial", cs.Id) end)
+			button(r, def.Price .. " 🐚", 0.78, 0.22, p.coins >= def.Price and ACCENT or GREY, function() RequestRemote:FireServer("buyConsumable", cs.Id) end)
+		end
+	end
+	local s = p.stats
+	header("Statistiques")
+	local best = s.BestStars > 0 and string.rep("★", s.BestStars) or "-"
+	text(row(70), ("Captures %d · parfaites %d (série record %d) · mutés %d\nMeilleure rareté %s · meilleur multiplicateur ×%.2f · prise la plus rapide %s\nCasses %d · fuites %d · refus %d"):format(
+		s.Captures, s.Perfect, s.BestPerfectStreak, s.Mutations, best, s.BestMult, s.FastestCatch > 0 and (s.FastestCatch .. " s") or "-", s.Breaks, s.Escapes, s.Refusals), 0, 1)
+end
 function render.VILLE(p)
 	title.Text = ("Ma ville · %d/%d places · %.1f coquillages/min"):format(p.installed, p.slots, p.rate)
 	header("Bâtiments")
@@ -125,14 +177,7 @@ end
 
 function render.BOUTIQUE(p)
 	title.Text = ("Boutique · %d coquillages"):format(p.coins)
-	header("Canne")
-	local r = row(48)
-	if p.nextRod then
-		text(r, ("%s → <b>%s</b>"):format(p.rod, p.nextRod.Label), 0, 0.65)
-		button(r, p.nextRod.Price .. " 🐚", 0.65, 0.35, p.coins >= p.nextRod.Price and ACCENT or Color3.fromRGB(150, 150, 160), function() RequestRemote:FireServer("buyRod") end)
-	else
-		text(r, p.rod .. " (maximum)", 0, 1)
-	end
+	local r
 	header("Agrandissement")
 	r = row(48)
 	if p.nextDistrict then
@@ -196,7 +241,7 @@ end
 
 for i, name in ipairs(tabs) do
 	local b = make("TextButton", {
-		Name = name, Size = UDim2.fromOffset(118, 32), Position = UDim2.new(1, -132, 0, 70 + (i - 1) * 36), Text = name, TextScaled = true,
+		Name = name, Size = UDim2.fromOffset(118, 30), Position = UDim2.new(1, -132, 0, 70 + (i - 1) * 34), Text = name, TextScaled = true,
 		Font = Enum.Font.FredokaOne, BackgroundColor3 = LIGHT, TextColor3 = DARK,
 	}, gui)
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)

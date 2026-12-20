@@ -54,11 +54,7 @@ Catalog.Districts = {
 	{ Label = "Quartier Est", Price = 900, Center = Vector3.new(27, 0, 4), Slots = grid(27, 4, 2, 4, 8.5), House = 6.5 },
 }
 
-Catalog.Rods = {
-	{ Level = 1, Label = "Canne en bois", Price = 0, Progress = 1, Break = 1.5, Slack = 3 },
-	{ Level = 2, Label = "Canne renforcée", Price = 60, Progress = 1.2, Break = 2.2, Slack = 4 },
-	{ Level = 3, Label = "Canne de pro", Price = 250, Progress = 1.45, Break = 3, Slack = 5 },
-}
+-- Cannes : voir FishingCatalog (P3).
 
 Catalog.DecorOrder = { "Bench", "Lamp", "Fountain", "Statue" }
 Catalog.Decorations = {
