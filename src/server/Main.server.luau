@@ -64,7 +64,7 @@ local function forgetNpc(npc)
 	local i = table.find(npcs, npc)
 	if i then table.remove(npcs, i) end
 end
-local function makeNpc(job)
+local function buildNpcModel(job)
 	local def = Config.Jobs[job]
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = Color3.fromRGB(245, 205, 160)
@@ -89,9 +89,13 @@ local function makeNpc(job)
 	label.Text, label.TextColor3, label.Font = def.Label, Color3.new(1, 1, 1), Enum.Font.FredokaOne
 	label.Parent = tag
 	tag.Parent = head
+	return { model = model, humanoid = humanoid, root = root, job = job, alive = true, reservedBy = nil }
+end
+local function makeNpc(job)
+	local npc = buildNpcModel(job)
+	local model, humanoid = npc.model, npc.humanoid
 	model.Parent = world
 	model:PivotTo(CFrame.new(randomBeachPoint() + Vector3.new(0, 4, 0)))
-	local npc = { model = model, humanoid = humanoid, root = root, job = job, alive = true, reservedBy = nil }
 	table.insert(npcs, npc)
 	task.spawn(function()
 		while npc.alive and model.Parent do
@@ -107,6 +111,7 @@ end
 
 -- Sessions
 local sessions, claimedDomes = {}, {}
+local assignWaiting
 local function buildDome(session)
 	for i, pos in ipairs(Config.Domes) do
 		if not claimedDomes[i] then
@@ -159,7 +164,7 @@ local function sendHud(player, session)
 	local used = domeCounts(session)
 	local stash = 0
 	for _, n in pairs(session.stash) do stash += n end
-	StateRemote:FireClient(player, { phase = "hud", hasDome = session.domePos ~= nil, domeZ = session.domePos and session.domePos.Z, used = used, total = #Config.Slots, stash = stash })
+	StateRemote:FireClient(player, { phase = "hud", hasDome = session.domePos ~= nil, domeZ = session.domePos and session.domePos.Z, domeX = session.domePos and session.domePos.X, used = used, total = #Config.Slots, stash = stash })
 end
 
 local function buildRestaurant(player, session)
@@ -178,6 +183,35 @@ local function buildRestaurant(player, session)
 	msg(player, "Restaurant ouvert ! L'agriculteur et le cuisinier cooperent. Fin de la demo P1.")
 end
 
+local install
+-- Reloge les prises en reserve des qu'une place autorisee existe (plafond par metier respecte).
+-- La reserve est debitee au moment ou la place est reservee, une seule fois par prise.
+local function relocateStash(player, session)
+	if session.relocating or session.gone then return end
+	session.relocating = true
+	local moved = 0
+	while not session.gone and session.domePos do
+		local used, perJob = domeCounts(session)
+		if used >= #Config.Slots then break end
+		local pick
+		for job, n in pairs(session.stash) do
+			if n > 0 and (perJob[job] or 0) < Config.MaxPerJob then pick = job break end
+		end
+		if not pick then break end
+		session.stash[pick] -= 1
+		local npc = buildNpcModel(pick)
+		npc.alive = false
+		npc.model.Parent = world
+		npc.model:PivotTo(CFrame.new(session.domePos + Vector3.new(0, 14, 0)))
+		npc.fromStash = true
+		install(player, session, npc)
+		moved += 1
+	end
+	session.relocating = false
+	if moved > 0 then msg(player, moved .. " prise(s) de la reserve relogee(s) sous la cloche.") end
+	sendHud(player, session)
+end
+
 local function toStash(player, session, npc, text)
 	session.stash[npc.job] = (session.stash[npc.job] or 0) + 1
 	npc.model:Destroy()
@@ -185,13 +219,16 @@ local function toStash(player, session, npc, text)
 	sendHud(player, session)
 end
 
-local function install(player, session, npc)
+function install(player, session, npc)
 	if npc.installed or session.gone then
 		if session.gone and npc.model.Parent then npc.model:Destroy() end
 		return
 	end
 	npc.installed = true -- une prise ne s'installe qu'une fois
-	if not session.domePos then buildDome(session) end -- une cloche a pu se liberer
+	if not session.domePos and buildDome(session) then -- une cloche a pu se liberer
+		sendHud(player, session)
+		task.spawn(relocateStash, player, session)
+	end
 	local label = Config.Jobs[npc.job].Label
 	if not session.domePos then
 		return toStash(player, session, npc, "Aucune cloche libre : " .. label .. " garde en reserve. Continue a pecher, il sera installe des qu'une cloche se libere.")
@@ -384,6 +421,17 @@ local function setupCharacter(player, char)
 	char:PivotTo(CFrame.new(-22, 9.5, 0))
 end
 
+-- Donne les cloches libres aux joueurs qui n'en ont pas, puis reloge leur reserve.
+function assignWaiting()
+	for p, sess in pairs(sessions) do
+		if not sess.gone and not sess.domePos and buildDome(sess) then
+			msg(p, "Une cloche s'est liberee : elle est a toi !")
+			sendHud(p, sess)
+			task.spawn(relocateStash, p, sess)
+		end
+	end
+end
+
 local function onPlayerAdded(player)
 	local s = { bait = "Pizza", holding = false, captures = 0, lastCast = 0, installed = {}, slots = {}, stash = {}, inFlight = {}, restaurant = false }
 	sessions[player] = s
@@ -414,4 +462,34 @@ Players.PlayerRemoving:Connect(function(player)
 	if s.domeIndex then claimedDomes[s.domeIndex] = nil end
 	if s.domeFolder then s.domeFolder:Destroy() end
 	sessions[player] = nil
+	assignWaiting()
 end)
+
+-- Crochet de test, Studio uniquement : simule l'absence puis la liberation de cloches (critere 3 de P01).
+if RunService:IsStudio() then
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "FAHTest"
+	hook.OnInvoke = function(cmd, assign)
+		local player = Players:GetPlayers()[1]
+		local s = player and sessions[player]
+		if not s then return "pas de session" end
+		if cmd == "dropDome" then
+			if s.domeIndex then claimedDomes[s.domeIndex] = nil end
+			if s.domeFolder then s.domeFolder:Destroy() end
+			s.domeIndex, s.domePos, s.domeFolder, s.slots, s.restaurant = nil, nil, nil, {}, false
+			for i = 1, #Config.Domes do
+				if not claimedDomes[i] then claimedDomes[i] = "test" end
+			end
+			sendHud(player, s)
+			return "cloches toutes occupees"
+		elseif cmd == "freeDomes" then
+			for i = 1, #Config.Domes do
+				if claimedDomes[i] == "test" then claimedDomes[i] = nil end
+			end
+			if assign then assignWaiting() end
+			return "cloches liberees"
+		end
+		return "commande inconnue"
+	end
+	hook.Parent = game:GetService("ServerStorage")
+end

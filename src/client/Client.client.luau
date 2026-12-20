@@ -74,7 +74,17 @@ local domeLabel = make("TextLabel", {
 	BackgroundTransparency = 0.35, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "Cloche : ...",
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeLabel)
-local domeZ
+local domeZ, domeX
+local viewDome = false
+local domeButton = make("TextButton", {
+	Size = UDim2.fromOffset(150, 40), Position = UDim2.new(0, 14, 0, 112), Text = "VOIR MA CLOCHE", TextScaled = true,
+	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(120, 200, 230), TextColor3 = Color3.fromRGB(20, 40, 60),
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeButton)
+domeButton.Activated:Connect(function()
+	viewDome = not viewDome and domeZ ~= nil
+	domeButton.Text = viewDome and "VOIR LA PLAGE" or "VOIR MA CLOCHE"
+end)
 pull.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then hold(true) end
 end)
@@ -113,7 +123,11 @@ local progBack = make("Frame", { Size = UDim2.fromOffset(360, 12), Position = UD
 local progFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 210, 50), BorderSizePixel = 0 }, progBack)
 StateRemote.OnClientEvent:Connect(function(s)
 	if s.phase == "hud" then
-		domeZ = s.domeZ
+		domeZ, domeX = s.domeZ, s.domeX
+		if not domeZ and viewDome then
+			viewDome = false
+			domeButton.Text = "VOIR MA CLOCHE"
+		end
 		if not s.hasDome then
 			domeLabel.Text = "Pas de cloche libre · Reserve : " .. s.stash
 		else
@@ -134,10 +148,19 @@ end)
 -- Camera : vue depuis l'eau vers la plage
 RunService:BindToRenderStep("FAHCamera", Enum.RenderPriority.Camera.Value + 1, function()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local z = root and root.Position.Z or 0
-	-- Au-dessus de l'eau : le poisson sous la surface, le rebord et le dessus de la plage, et la cloche du joueur sur le cote
-	local zc = domeZ and (z + (domeZ - z) * 0.35) or z
+	local pos = root and root.Position or Vector3.new(-22, 10, 0)
+	local vp = camera.ViewportSize
+	local portrait = vp.Y > vp.X
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = CFrame.lookAt(Vector3.new(-62, 34, zc), Vector3.new(12, 4, zc))
-	camera.FieldOfView = 70
+	camera.FieldOfView = portrait and 95 or 70
+	if viewDome and domeZ then
+		-- Vue de sa cloche, depuis le large et au-dessus
+		local c = Vector3.new(domeX, 4, domeZ)
+		camera.CFrame = CFrame.lookAt(c + Vector3.new(-30, 34, 0), c)
+		return
+	end
+	-- Au-dessus de l'eau, toujours derriere le poisson (suit X et Z) : poisson, rebord, plage et cloche sur le cote
+	local zc = domeZ and (pos.Z + (domeZ - pos.Z) * 0.35) or pos.Z
+	local camX = math.min(-62, pos.X - 40)
+	camera.CFrame = CFrame.lookAt(Vector3.new(camX, 34, zc), Vector3.new(camX + 74, 4, zc))
 end)
