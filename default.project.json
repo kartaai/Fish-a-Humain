@@ -1,0 +1,9 @@
+{
+  "name": "FishAHuman",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "FishAHuman": { "$path": "src/shared" } },
+    "ServerScriptService": { "$className": "ServerScriptService", "FishAHuman": { "$path": "src/server" } },
+    "StarterPlayer": { "$className": "StarterPlayer", "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "FishAHuman": { "$path": "src/client" } } }
+  }
+}

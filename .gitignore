@@ -1,0 +1,9 @@
+# Artefacts generes
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+!sources/**
+/build/
+/Packages/
+sourcemap.json

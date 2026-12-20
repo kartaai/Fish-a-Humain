@@ -8,3 +8,6 @@ La direction retenue associe pêche inversée stratégique et civilisation sous-
 
 ## Format des prochaines entrées
 AAAA-MM-JJ · Dnnn · repère · décision ou observation · raison · preuve ou chemin. Dater l’observation réelle le jour du contrôle. Si une décision change, citer celle qu’elle remplace. Pour dater le code, préférer git log -1 -- chemin ou git log -S 'symbole' -- chemin. Distinguer première idée, premier commit et premier test réussi.
+
+## 2026-12-20 · D003 · P0
+P0 exécutée localement : dépôt vierge et Place1 vierge (PlaceId 0), mapping Rojo limité à FishAHuman, build vérifié hors dépôt. Aucun commit, push ni modification de la place. Preuve : INFRA.md, scripts/verifier.sh.
