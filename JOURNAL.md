@@ -21,5 +21,8 @@ P2 construite sur feat/P2-progression (71f6cba) à la demande directe de l'équi
 ## 2026-12-20 · D006 · P3
 P3 construite sur feat/P3-peche-avancee (a2d7790) à la demande directe de l'équipe : 7 cannes à 5 statistiques, appâts avec attraction et préférences, 4 consommables, comportements par personnalité, taille et mutation, mini-jeu (résistance, fatigue, accélérations annoncées, notes S à C), niveau de pêcheur, statistiques, missions, profil v2 avec migration. Traction plafonnée pour que toute prise reste possible avec la canne de départ. DataStore réel et 8 joueurs non testés. Preuve : retours/P03-peche.md.
 
+## 2026-12-20 · D008 · Monde océanique
+Correction structurelle demandée par l'équipe, sur feat/monde-ocean (f3c14f7, 1b25205), partie de P4 : un seul océan Terrain partagé, nage native Roblox avec caméra standard, 12 parcelles en terrariums permanents sur le fond (attribuées au join, libérées au départ, ville liée au profil, profils intacts), pêche possible seulement à la surface dans la zone balisée devant la plage, système de pêche P1–P4 conservé, 4 îles réservées aux biomes de P5 (visibles, pêche verrouillée). Testé en Play à un joueur. Preuve : retours/MONDE-ocean.md.
+
 ## 2026-12-20 · D007 · P4
 P4 construite sur feat/P4-civilisation (8b2d6ff) à la demande directe de l'équipe : 3 âges, travail automatique des habitants (efficacité, spécialité, expérience), 4 ressources + coquillages, 9 bâtiments à niveaux (dont les 3 de P2), 14 technologies, fabrication des appâts de P3, 5 événements temporaires, onglet CIVILISATION. Production agrégée par horodatage (LastTick), absence plafonnée à 8 h, profil v3 sans perte. DataStore réel et plusieurs joueurs non testés. Preuve : retours/P04-civilisation.md.

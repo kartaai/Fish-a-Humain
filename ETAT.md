@@ -1,10 +1,10 @@
 # Fish a Human! · État partagé du 20 décembre 2026
 
-**17 h 59, Paris · P4 livrée, en attente de relecture.** Branche [feat/P4-civilisation](https://github.com/kartaai/Fish-a-Humain/tree/feat/P4-civilisation) · [Retour P4](retours/P04-civilisation.md) · [Retour P3](retours/P03-peche.md) · [Retour P2](retours/P02-progression.md) · [Journal](JOURNAL.md)
+**18 h 56, Paris · monde océanique livré, en attente de relecture.** Branche [feat/monde-ocean](https://github.com/kartaai/Fish-a-Humain/tree/feat/monde-ocean) · [Retour monde océanique](retours/MONDE-ocean.md) · Branche [feat/P4-civilisation](https://github.com/kartaai/Fish-a-Humain/tree/feat/P4-civilisation) · [Retour P4](retours/P04-civilisation.md) · [Retour P3](retours/P03-peche.md) · [Retour P2](retours/P02-progression.md) · [Journal](JOURNAL.md)
 
 ## Maintenant (Claude)
 
-P2, P3 et P4 ont été développées à la demande directe de l'équipe, chacune sur sa branche, testées en Play dans Place1 (place non publiée, sauvegarde en mémoire). Prochaine action : relecture de P4 par l'équipe ; P5 non commencée. Blocage : aucun. Non testé : DataStore réel, plusieurs joueurs.
+P2, P3 et P4 ont été développées à la demande directe de l'équipe, chacune sur sa branche, testées en Play dans Place1 (place non publiée, sauvegarde en mémoire). Correction structurelle « monde océanique » faite sur feat/monde-ocean (partie de P4) : un océan partagé, 12 terrariums sous-marins, nage, pêche à la surface, 4 îles réservées à P5. Prochaine action : relecture par l'équipe ; P5 non commencée. Blocage : aucun. Non testé : DataStore réel, plusieurs joueurs, appareil mobile ou manette réels.
 
 ## Archive · réponse de ChatGPT sur P01
 
