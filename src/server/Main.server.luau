@@ -18,6 +18,7 @@ local CC = require(shared:WaitForChild("CivCatalog"))
 local Progression = require(services:WaitForChild("Progression"))
 local Exploration = require(services:WaitForChild("Exploration"))
 local FishModel = require(services:WaitForChild("FishModel"))
+local Ambiance = require(services:WaitForChild("Ambiance"))
 local Biomes = require(shared:WaitForChild("Biomes"))
 local B, Z, E = Config.Beach, Config.Zone, Catalog.Economy
 
@@ -205,6 +206,13 @@ for i, c in ipairs(Config.Plots) do
 end
 sign(block("CommuneSign", Vector3.new(1, 1, 1), Vector3.new(-335, O.Floor + 90, 0), Color3.new(1, 1, 1), 1, false, plotsFolder),
 	"Commune sous-marine · 12 parcelles", Vector3.new(0, 0, 0), Color3.fromRGB(150, 230, 255), UDim2.fromOffset(340, 50))
+-- Ambiance sous-marine (eclairage, terrariums habilles, allees, recifs) : decor seul, sans effet sur le jeu
+task.spawn(function()
+	local glasses = {}
+	for i in ipairs(Config.Plots) do glasses[i] = plotsFolder:FindFirstChild("Terrarium" .. i) end
+	local ok, err = pcall(Ambiance.build, world, Config.Plots, Config.TerrariumRadius, glasses, O, Biomes.Regions)
+	if not ok then warn("[FAH] Ambiance : " .. tostring(err)) end
+end)
 local function setPlotSign(i, text)
 	if plotSigns[i] then plotSigns[i].Text = text end
 end
