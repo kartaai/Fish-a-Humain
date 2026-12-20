@@ -6,7 +6,7 @@ function CameraRig.compute(fishPos, domePos, aspect, baitPos)
 	local portrait = aspect < 1
 	local zc = fishPos.Z
 	if domePos then zc += (domePos.Z - fishPos.Z) * (portrait and 0.5 or 0.35) end
-	local maxOff = portrait and 18 or 26 -- le poisson reste toujours dans le cadre
+	local maxOff = portrait and 14 or 26 -- le poisson reste toujours dans le cadre
 	zc = fishPos.Z + math.clamp(zc - fishPos.Z, -maxOff, maxOff)
 	if baitPos then zc += (baitPos.Z - zc) * 0.4 end
 	zc = fishPos.Z + math.clamp(zc - fishPos.Z, -maxOff, maxOff)
