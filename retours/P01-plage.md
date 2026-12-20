@@ -7,7 +7,7 @@ statut: a_relire
 
 # Retour P01-plage · révision 2 · a_relire
 
-20/12/2026 16:59 (Paris). Code : branche feat/P1-fiabilisation, commit testé **34b43c2** (base 3cfc361 = feat/P1-plage). Fiche inchangée à la relecture.
+20/12/2026 16:59 (Paris). Code : branche feat/P1-fiabilisation, commit testé **ae47e12** (scénarios de réserve, expiration et 4 places joués sur 34b43c2 ; seul CameraRig a changé ensuite) ; base 3cfc361 = feat/P1-plage. Fiche inchangée à la relecture.
 
 ## Méthode d'import réellement utilisée
 Scripts installés dans Place1 (locale, PlaceId 0) par `execute_luau` en mode Edit, qui lit les fichiers du commit sur raw.githubusercontent.com (HttpService, dossiers FishAHuman uniquement). Rojo non utilisé. Tests en Play via MCP : un bot client (`tests/p01_bot.client.luau`, version réduite collée dans execute_luau) et le crochet serveur Studio `ServerStorage.FAHTest`. Un seul joueur réel : ce sont des tests Studio, pas une simulation hors Studio.
@@ -29,10 +29,10 @@ Scripts installés dans Place1 (locale, PlaceId 0) par `execute_luau` en mode Ed
 | Expiration | morsure puis tension 0,8 (hors zone, sans casse) : « Trop long » à 39,6 s mesuré depuis l'appât |
 | Abandon puis relance | appât supprimé, relance possible |
 | Appât et poisson à l'écran (paysage 991×364) | 41 / 41 échantillons |
-| Cadrage calculé (CameraRig, 3 formats × 6 positions × 2 cloches) | avant : poisson 9/12 en portrait ; après réglages : voir cadrage ci-dessous |
+| Cadrage calculé (CameraRig, 7 positions du poisson × 2 cloches) | poisson visible 14/14 en portrait 390×844, 360×640 et paysage 1280×720 ; plage proche 14/14 ; centre de cloche visible 10-11/14 (la cloche cède la priorité au poisson, bouton « VOIR MA CLOCHE ») |
 | Console | aucune erreur de script (avertissement d'asset Studio habituel) |
 
-Cadrage : recherche paramétrée dans Studio (mode Edit) ; réglage retenu portrait hauteur 56, recul 55, champ 105, score 0,93 sur le plus étroit (360×640). Non revalidé après coup par un second passage chiffré sur 390×844.
+Cadrage : réglage portrait hauteur 56, recul 55, champ 105, décalage latéral borné (14 portrait, 26 paysage). Un premier lot de chiffres était faussé par le cache de require ; refaits sur un clone du module. Play final : poisson et cloche à l'écran, pas d'erreur de script.
 
 ## Non testé
 - **Multijoueur réel (2 joueurs, même PNJ, troisième joueur sans cloche, départ pendant la bulle)** : non testé, un seul client disponible par MCP. Code relu : réservation synchrone, cloche libérée au départ via assignWaiting.

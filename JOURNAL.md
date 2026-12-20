@@ -13,4 +13,4 @@ AAAA-MM-JJ · Dnnn · repère · décision ou observation · raison · preuve ou
 P0 exécutée localement : dépôt vierge et Place1 vierge (PlaceId 0), mapping Rojo limité à FishAHuman, build vérifié hors dépôt. Aucun commit, push ni modification de la place. Preuve : INFRA.md, scripts/verifier.sh.
 
 ## 2026-12-20 · D004 · P01
-Fiabilisation de P1 sur feat/P1-fiabilisation (34b43c2) : cadrage CameraRig, compte à rebours, restaurant sur maisons construites ; réserve et expiration vérifiées en Play. Multijoueur réel non testé. Preuve : retours/P01-plage.md.
+Fiabilisation de P1 sur feat/P1-fiabilisation (ae47e12) : cadrage CameraRig, compte à rebours, restaurant sur maisons construites ; réserve et expiration vérifiées en Play. Multijoueur réel non testé. Preuve : retours/P01-plage.md.
