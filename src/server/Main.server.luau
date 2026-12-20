@@ -272,8 +272,7 @@ function install(player, session, npc)
 	npc.model:PivotTo(CFrame.new(target + Vector3.new(0, 3.2, 5.5)))
 	session.installed[npc.job] = (session.installed[npc.job] or 0) + 1
 	msg(player, label .. " installe sous la cloche !")
-	local _, counts = domeCounts(session)
-	if counts.Farmer and counts.Cook then buildRestaurant(player, session) end
+	if (session.installed.Farmer or 0) > 0 and (session.installed.Cook or 0) > 0 then buildRestaurant(player, session) end
 end
 
 local function capture(player, session, a)

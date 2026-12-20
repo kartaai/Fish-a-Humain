@@ -7,10 +7,11 @@ function CameraRig.compute(fishPos, domePos, aspect, baitPos)
 	local zc = fishPos.Z
 	if domePos then zc += (domePos.Z - fishPos.Z) * (portrait and 0.5 or 0.35) end
 	if baitPos then zc += (baitPos.Z - zc) * 0.4 end
-	local camX = math.min(-62, fishPos.X - 40)
+	local back = portrait and 55 or 40
+	local camX = math.min(-62, fishPos.X - back)
 	local lookX = camX + 74
 	if baitPos then lookX += math.clamp((baitPos.X - lookX) * 0.3, -12, 12) end
-	return CFrame.lookAt(Vector3.new(camX, 34, zc), Vector3.new(lookX, 4, zc)), portrait and 95 or 70
+	return CFrame.lookAt(Vector3.new(camX, portrait and 56 or 34, zc), Vector3.new(lookX, 4, zc)), portrait and 105 or 70
 end
 
 -- Projection ecran normalisee (-1..1) ; nil si derriere la camera.

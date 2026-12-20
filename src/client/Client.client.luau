@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Config"))
+local CameraRig = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("CameraRig"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local CastRemote, HoldRemote, BaitRemote = remotes:WaitForChild("Cast"), remotes:WaitForChild("Hold"), remotes:WaitForChild("Bait")
 local StateRemote, MsgRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Msg")
@@ -119,6 +120,7 @@ make("UICorner", { CornerRadius = UDim.new(0, 8) }, bar)
 make("Frame", { Size = UDim2.fromScale(Config.Zone.Max - Config.Zone.Min, 1), Position = UDim2.fromScale(Config.Zone.Min, 0), BackgroundColor3 = Color3.fromRGB(80, 220, 110), BorderSizePixel = 0 }, bar)
 make("Frame", { Size = UDim2.fromScale(0.1, 1), Position = UDim2.fromScale(0.9, 0), BackgroundColor3 = Color3.fromRGB(230, 70, 70), BorderSizePixel = 0 }, bar)
 local cursor = make("Frame", { Size = UDim2.new(0, 6, 1.4, 0), AnchorPoint = Vector2.new(0.5, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, bar)
+local timerLabel = make("TextLabel", { Size = UDim2.fromOffset(120, 22), Position = UDim2.new(0.5, 60, 1, -150), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "", Visible = false }, gui)
 local progBack = make("Frame", { Size = UDim2.fromOffset(360, 12), Position = UDim2.new(0.5, -180, 1, -80), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Visible = false }, gui)
 local progFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 210, 50), BorderSizePixel = 0 }, progBack)
 StateRemote.OnClientEvent:Connect(function(s)
@@ -137,30 +139,34 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	letGo.Visible = s.phase == "approach" or s.phase == "tension"
 	local on = s.phase == "tension"
-	bar.Visible, progBack.Visible = on, on
+	bar.Visible, progBack.Visible, timerLabel.Visible = on, on, on
 	if on then
+		timerLabel.Text = ("%d s"):format(math.ceil(math.max(0, s.left or 0)))
 		cursor.Position = UDim2.fromScale(s.tension, 0)
 		progFill.Size = UDim2.fromScale(math.clamp(s.progress, 0, 1), 1)
 		cursor.BackgroundColor3 = s.warn and Color3.fromRGB(255, 80, 80) or Color3.new(1, 1, 1)
 	end
 end)
 
--- Camera : vue depuis l'eau vers la plage
-RunService:BindToRenderStep("FAHCamera", Enum.RenderPriority.Camera.Value + 1, function()
+-- Camera : cadrage calcule par CameraRig (poisson, cloche et appat toujours visibles)
+local smoothCF
+RunService:BindToRenderStep("FAHCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local pos = root and root.Position or Vector3.new(-22, 10, 0)
 	local vp = camera.ViewportSize
-	local portrait = vp.Y > vp.X
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = portrait and 95 or 70
 	if viewDome and domeZ then
 		-- Vue de sa cloche, depuis le large et au-dessus
 		local c = Vector3.new(domeX, 4, domeZ)
+		camera.FieldOfView = 70
 		camera.CFrame = CFrame.lookAt(c + Vector3.new(-30, 34, 0), c)
+		smoothCF = nil
 		return
 	end
-	-- Au-dessus de l'eau, toujours derriere le poisson (suit X et Z) : poisson, rebord, plage et cloche sur le cote
-	local zc = domeZ and (pos.Z + (domeZ - pos.Z) * 0.35) or pos.Z
-	local camX = math.min(-62, pos.X - 40)
-	camera.CFrame = CFrame.lookAt(Vector3.new(camX, 34, zc), Vector3.new(camX + 74, 4, zc))
+	local bait = workspace.FAH_World:FindFirstChild("Bait")
+	local domePos = domeZ and Vector3.new(domeX, 0, domeZ) or nil
+	local cf, fov = CameraRig.compute(pos, domePos, vp.X / math.max(vp.Y, 1), bait and bait.Position or nil)
+	smoothCF = smoothCF and smoothCF:Lerp(cf, math.min(1, dt * 6)) or cf
+	camera.FieldOfView = fov
+	camera.CFrame = smoothCF
 end)
