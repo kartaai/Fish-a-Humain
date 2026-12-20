@@ -2,29 +2,47 @@
 id: P01-plage
 revision: 2
 fiche_sha: e10328f4a81007d85d5b79a36d79e3dbc6a64638
-statut: en_cours
+statut: a_relire
 ---
 
-# Retour P01-plage · révision 2 · bloquée
+# Retour P01-plage · révision 2 · a_relire
 
-- Date : 20/12/2026, vers 16 h 35 (Paris). Fiche blob e10328f (inchangée à la relecture), docs/fah-p0 au commit 9257850.
-- Commit testé : aucun. Rien n'a été poussé sur feat/P1-plage.
+20/12/2026 16:59 (Paris). Code : branche feat/P1-fiabilisation, commit testé **34b43c2** (base 3cfc361 = feat/P1-plage). Fiche inchangée à la relecture.
 
-## Faits
-- Contrôles initiaux OK : pas de STOP, collaborateurs = kartaai seul, aucun retour P01 antérieur ; `en_cours` poussé (9257850).
-- Session concurrente détectée : à 16 h 24 min 48 s, juste après mon passage sur feat/P1-plage, une autre session a exécuté dans le même dossier local `git pull --rebase origin docs/fah-p0` sur feat/P1-plage puis un commit « R-pret: corriger l'heure de Paris » (992a4df, non poussé). La branche locale feat/P1-plage a donc été réécrite (704c78e, 178f14f, 992a4df) et diverge d'origin/feat/P1-plage (3efc8fb). Selon COLLAB.md (une seule session à la fois), j'arrête.
-- Travail P01 conservé localement, non poussé : commit 49ba20c, sauvegardé aussi dans la branche locale `wip/P01-claude-49ba20c`. Contenu : quatre places par cloche avec 3 maximum par métier et réserve expliquée (HUD « Cloche x/4 · Réserve n »), nouvelle tentative de cloche si aucune n'était libre, bouton LACHER (et touche X) + expiration de 40 s même pour la 1re prise assistée, nettoyage des bulles et PNJ au départ du joueur, retrait des PNJ capturés de la liste, caméra au-dessus de l'eau et poisson près de la surface. `scripts/verifier.sh` : build OK, diff --check OK.
-- Studio : Place1 était en Play (session laissée ouverte) ; je l'ai arrêtée. L'installation des nouveaux scripts a échoué (HttpService refuse 127.0.0.1) ; les scripts de Place1 restent ceux de P1.
+## Méthode d'import réellement utilisée
+Scripts installés dans Place1 (locale, PlaceId 0) par `execute_luau` en mode Edit, qui lit les fichiers du commit sur raw.githubusercontent.com (HttpService, dossiers FishAHuman uniquement). Rojo non utilisé. Tests en Play via MCP : un bot client (`tests/p01_bot.client.luau`, version réduite collée dans execute_luau) et le crochet serveur Studio `ServerStorage.FAHTest`. Un seul joueur réel : ce sont des tests Studio, pas une simulation hors Studio.
 
-## Tests
-- Réussis : vérificateur de build sur 49ba20c.
-- Non testés : tous les critères 1 à 6 en Studio (cadrage, quatre places, cloche absente, abandon/expiration/déconnexion, deux joueurs, Rojo). Aucun test Play n'a été exécuté.
+## Corrigé ou ajouté
+- Module `src/shared/CameraRig.luau` : cadrage pur, utilisé par le client ; l'appât est suivi pendant la pêche ; lissage ; réglages portrait calibrés.
+- Compte à rebours d'expiration affiché (40 s) à côté de la jauge.
+- Restaurant déclenché sur les maisons réellement construites (plus sur les places seulement réservées).
+- Ancien incident Git : mon `pull --rebase` du 20/12 a mélangé localement des fichiers de coordination dans la branche de code ; annulé (`reset --keep 3cfc361`), rien de poussé, rien perdu. Désormais travail dans des worktrees séparés.
 
-## Blocages et suite (en attente humaine)
-1. Confirmer qu'aucune autre session Claude ne travaille dans ce dossier pendant la relève.
-2. Décider de feat/P1-plage local : le rebase sur docs/fah-p0 y a mélangé les fichiers de coordination. Proposition : rebaser 49ba20c seul sur origin/feat/P1-plage (3efc8fb) puis pousser, sans force-push. Le commit 992a4df appartient à l'autre session et n'a pas été touché.
-3. Ensuite, reprendre P01 : installer 49ba20c dans Place1 (depuis GitHub par HttpService) et exécuter les tests.
+## Tests exécutés (Play, Studio, 34b43c2)
+| Test | Résultat |
+|---|---|
+| 4 captures d'agriculteurs | 3 installés, 1 en réserve (HUD used=3 stash=1) |
+| puis 1 cuisinier | 4 maisons, 1 restaurant, réserve 1 (version 3cfc361) |
+| Pas de cloche : 1 agriculteur + 1 cuisinier | réserve 2, HUD « Pas de cloche libre » |
+| Cloches libérées (assignWaiting) | 2 prises relogées, 2 maisons, 1 restaurant, 2 habitants, réserve 0 |
+| Puis 3 agriculteurs | cloche 4/4, réserve 1, 1 seul restaurant |
+| Expiration | morsure puis tension 0,8 (hors zone, sans casse) : « Trop long » à 39,6 s mesuré depuis l'appât |
+| Abandon puis relance | appât supprimé, relance possible |
+| Appât et poisson à l'écran (paysage 991×364) | 41 / 41 échantillons |
+| Cadrage calculé (CameraRig, 3 formats × 6 positions × 2 cloches) | avant : poisson 9/12 en portrait ; après réglages : voir cadrage ci-dessous |
+| Console | aucune erreur de script (avertissement d'asset Studio habituel) |
 
-## Reprise · 20/12/2026 (Paris)
-- L'équipe a validé la reprise dans la conversation Claude : rebaser le seul commit P01 sur origin/feat/P1-plage et relancer les tests. Statut repassé à `en_cours`.
-- Code rebasé : d5789bf sur 3efc8fb (cherry-pick de 49ba20c). Les commits locaux de l'autre session (704c78e, 178f14f, 992a4df) restent intacts dans la branche locale feat/P1-plage, non poussés.
+Cadrage : recherche paramétrée dans Studio (mode Edit) ; réglage retenu portrait hauteur 56, recul 55, champ 105, score 0,93 sur le plus étroit (360×640). Non revalidé après coup par un second passage chiffré sur 390×844.
+
+## Non testé
+- **Multijoueur réel (2 joueurs, même PNJ, troisième joueur sans cloche, départ pendant la bulle)** : non testé, un seul client disponible par MCP. Code relu : réservation synchrone, cloche libérée au départ via assignWaiting.
+- Tactile réel et rendu visuel (aucune capture examinée).
+- Casse et fuite après la première prise : non rejouées sur 34b43c2 (testées seulement dans le code).
+- Reconnexion.
+- Synchronisation Rojo : non testée (import par HTTP).
+
+## Limites
+Le crochet FAHTest n'existe qu'en Studio. Place1 non sauvegardée sur disque. Deux cloches max.
+
+## Prochaine étape
+Relecture par ChatGPT ; test multijoueur à faire avec un second joueur réel (Studio « Start Server »), puis revue P1.
