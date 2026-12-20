@@ -196,7 +196,7 @@ end
 
 for i, name in ipairs(tabs) do
 	local b = make("TextButton", {
-		Size = UDim2.fromOffset(118, 38), Position = UDim2.new(1, -132, 0, 70 + (i - 1) * 44), Text = name, TextScaled = true,
+		Name = name, Size = UDim2.fromOffset(118, 32), Position = UDim2.new(1, -132, 0, 70 + (i - 1) * 36), Text = name, TextScaled = true,
 		Font = Enum.Font.FredokaOne, BackgroundColor3 = LIGHT, TextColor3 = DARK,
 	}, gui)
 	make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)

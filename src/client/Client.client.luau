@@ -73,14 +73,16 @@ letGo.Activated:Connect(function() AbandonRemote:FireServer() end)
 
 -- Etat de la cloche et de la reserve
 local domeLabel = make("TextLabel", {
-	Size = UDim2.fromOffset(330, 34), Position = UDim2.new(0, 14, 0, 70), Name = "Hud", BackgroundColor3 = Color3.fromRGB(20, 60, 90),
+	Size = UDim2.new(0.5, 0, 0, 34), Position = UDim2.new(1, -140, 0, 70), AnchorPoint = Vector2.new(1, 0), Name = "Hud", BackgroundColor3 = Color3.fromRGB(20, 60, 90),
 	BackgroundTransparency = 0.35, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "Chargement...",
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeLabel)
+make("UISizeConstraint", { MaxSize = Vector2.new(330, 34) }, domeLabel)
+-- Colonne de droite : le coin haut gauche est occupe par le chat Roblox, qui capte les clics
 local domeZ, domeX
 local viewDome = false
 local domeButton = make("TextButton", {
-	Size = UDim2.fromOffset(150, 40), Position = UDim2.new(0, 14, 0, 112), Text = "VOIR MA VILLE", TextScaled = true,
+	Name = "DomeButton", Size = UDim2.fromOffset(118, 32), Position = UDim2.new(1, -132, 0, 178), Text = "VOIR MA VILLE", TextScaled = true,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(120, 200, 230), TextColor3 = Color3.fromRGB(20, 40, 60),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeButton)
