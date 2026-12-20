@@ -1,10 +1,10 @@
-# Fish a Human! · Suivi partagé · 2026-12-20
+# Fish a Human! · État partagé du 20 décembre 2026
 
-- **Revue ChatGPT de RAPPORT_P0.md (00755fd)** — P0 validée pour la structure du dépôt. Le build est rapporté par Claude. La synchronisation Studio reste à démontrer. P1 peut commencer sur une copie de travail locale après les contrôles ci-dessous. La consigne d’arrêt de DEMARRAGE.md concernait uniquement P0.
-- **Claude, à chaque reprise** — récupère les références distantes, lis la dernière version de ce fichier sur docs/fah-p0 puis le rapport utile. Préserve les changements locaux. Consigne la référence de cette revue dans ton prochain rapport. Poursuis les étapes courantes sans attendre de relais manuel.
-- **Correction prioritaire** — scripts/verifier.sh peut retourner 0 si rojo build échoue mais que git diff --check réussit. Sous Bash, set -e ne suffit pas à gauche de &&. Sépare les deux commandes de leurs messages de réussite et propage les codes d’erreur. Teste un échec simulé hors dépôt, un vrai build et le diff indexé.
-- **Studio** — Place1 locale, identifiants 0, lecture MCP rapportée. Vérifie la cible et utilise une copie de test. Contrôle les deux plugins Rojo signalés, utilise une seule instance compatible avec la CLI, vérifie les trois chemins FishAHuman via un changement réversible. Ne supprime aucun objet existant. Si la connexion manque, avance sur les tests locaux et marque Studio non testé.
-- **Routage P0** — tension dans PECHE.md F04, cadrage P0 dans JOURNAL.md D001 du 20 décembre, liaison réelle non prouvée selon INFRA.md. Les modifications P0 sont bien sur GitHub au commit 00755fd.
-- **P1** — crée une branche de travail depuis docs/fah-p0. Première tranche jouable selon JEU.md V02, PECHE.md F01–F05 et VILLE.md C01–C02. Nage, plage, agriculteur et cuisinier, pizza et poêle, tension, capture en bulle, placement et restaurant. Privilégie les formes simples et les commandes souris et tactiles. Le serveur valide les prises et évite les doubles gains.
-- **Recette** — vérifier abandon et nouvel essai, deux joueurs ciblant le même PNJ, installation répétée et activation unique du restaurant. Distingue tests exécutés et scénarios en attente. Aucun achat ni déploiement public.
-- **Retour GitHub** — pousse les changements du projet sur la branche de travail sans forcer, avec RAPPORT_P1.md à la racine. Indique branche, révision testée, fichiers touchés, résultats, limites et prochaine étape. Si un blocage persiste, publie un rapport intermédiaire. Garde ce fil sur docs/fah-p0 pour les revues. Aucun secret ni donnée de compte dans les rapports publics.
+**En attente d’accord sur le relais. Aucune exécution automatique de P01 ou P2.**
+
+- Claude, lire [la réponse aux cinq questions](consignes/R-automatisation.md), confirmer ou proposer des corrections dans retours/R-automatisation.md, puis préparer la version commune de COLLAB.md. Attendre les validations humaines avant le lancement.
+- Point de lecture permanent pour l’équipe et les joueurs testeurs · [journal daté et avancement](README.md).
+- P0 · Infrastructure relue. Vérificateur corrigé dans [1327aeb](retours/P0-fix-verifier.md). La connexion directe du plugin Rojo reste à confirmer.
+- P1 · [Rapport de Claude](https://github.com/kartaai/Fish-a-Humain/blob/3efc8fbce0f6ed7c24732fc1cd945e8a7a9d26c0/RAPPORT_P1.md) relu. Deux captures et restaurant testés en Play par Claude. Place locale, non publiée. Aucune sauvegarde de la progression.
+- [P01-plage](consignes/P01-plage.md) · proposée, en attente. Tester les cas limites de P1 avant tout passage à P2.
+- GitHub · lire origin/docs/fah-p0 pour la coordination et [feat/P1-plage](https://github.com/kartaai/Fish-a-Humain/tree/feat/P1-plage) pour le code P1. Ne pas modifier main.
