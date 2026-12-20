@@ -1,4 +1,4 @@
--- Fish a Human! P1 · client : camera, visee, appats, bouton Tirer, jauge de tension.
+-- Fish a Human! P2 · client : camera, visee, appats, bouton Tirer, jauge de tension.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -35,23 +35,25 @@ MsgRemote.OnClientEvent:Connect(function(text)
 end)
 
 -- Appats
-local baitButtons = {}
-local function select(name)
-	BaitRemote:FireServer(name)
-	for n, b in pairs(baitButtons) do b.BackgroundColor3 = n == name and Color3.fromRGB(255, 200, 40) or Color3.fromRGB(240, 240, 240) end
+-- Appats (le serveur valide le choix et renvoie l'appat retenu ; les appats verrouilles restent visibles)
+local baitButtons, baitState, currentBait = {}, {}, "Pizza"
+local function paintBaits()
+	for n, b in pairs(baitButtons) do
+		local open = baitState[n] ~= false
+		b.Text = (open and "" or "🔒 ") .. Config.Baits[n].Label
+		b.BackgroundColor3 = n == currentBait and Color3.fromRGB(255, 200, 40) or (open and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(150, 150, 160))
+	end
 end
-local i = 0
-for name, def in pairs(Config.Baits) do
+for i, name in ipairs(Config.BaitOrder) do
 	local b = make("TextButton", {
-		Size = UDim2.fromOffset(150, 56), Position = UDim2.new(0, 14, 1, -70 - i * 64), Text = def.Label, TextScaled = true,
+		Size = UDim2.fromOffset(150, 40), Position = UDim2.new(0, 14, 1, -58 - (i - 1) * 46), Text = Config.Baits[name].Label, TextScaled = true,
 		Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(40, 40, 40),
 	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 12) }, b)
-	b.Activated:Connect(function() select(name) end)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
+	b.Activated:Connect(function() BaitRemote:FireServer(name) end)
 	baitButtons[name] = b
-	i += 1
 end
-select("Pizza")
+paintBaits()
 
 -- Tirer
 local pull = make("TextButton", {
@@ -71,20 +73,20 @@ letGo.Activated:Connect(function() AbandonRemote:FireServer() end)
 
 -- Etat de la cloche et de la reserve
 local domeLabel = make("TextLabel", {
-	Size = UDim2.fromOffset(330, 34), Position = UDim2.new(0, 14, 0, 70), BackgroundColor3 = Color3.fromRGB(20, 60, 90),
-	BackgroundTransparency = 0.35, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "Cloche : ...",
+	Size = UDim2.fromOffset(330, 34), Position = UDim2.new(0, 14, 0, 70), Name = "Hud", BackgroundColor3 = Color3.fromRGB(20, 60, 90),
+	BackgroundTransparency = 0.35, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "Chargement...",
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeLabel)
 local domeZ, domeX
 local viewDome = false
 local domeButton = make("TextButton", {
-	Size = UDim2.fromOffset(150, 40), Position = UDim2.new(0, 14, 0, 112), Text = "VOIR MA CLOCHE", TextScaled = true,
+	Size = UDim2.fromOffset(150, 40), Position = UDim2.new(0, 14, 0, 112), Text = "VOIR MA VILLE", TextScaled = true,
 	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(120, 200, 230), TextColor3 = Color3.fromRGB(20, 40, 60),
 }, gui)
 make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeButton)
 domeButton.Activated:Connect(function()
 	viewDome = not viewDome and domeZ ~= nil
-	domeButton.Text = viewDome and "VOIR LA PLAGE" or "VOIR MA CLOCHE"
+	domeButton.Text = viewDome and "VOIR LA PLAGE" or "VOIR MA VILLE"
 end)
 pull.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then hold(true) end
@@ -122,18 +124,24 @@ make("Frame", { Size = UDim2.fromScale(0.1, 1), Position = UDim2.fromScale(0.9, 
 local cursor = make("Frame", { Size = UDim2.new(0, 6, 1.4, 0), AnchorPoint = Vector2.new(0.5, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, bar)
 local timerLabel = make("TextLabel", { Size = UDim2.fromOffset(120, 22), Position = UDim2.new(0.5, 60, 1, -150), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "", Visible = false }, gui)
 local progBack = make("Frame", { Size = UDim2.fromOffset(360, 12), Position = UDim2.new(0.5, -180, 1, -80), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Visible = false }, gui)
+local lastProfile
 local progFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 210, 50), BorderSizePixel = 0 }, progBack)
 StateRemote.OnClientEvent:Connect(function(s)
-	if s.phase == "hud" then
-		domeZ, domeX = s.domeZ, s.domeX
+	if s.phase == "profile" then
+		domeZ, domeX = s.plotZ, s.plotX
 		if not domeZ and viewDome then
 			viewDome = false
-			domeButton.Text = "VOIR MA CLOCHE"
+			domeButton.Text = "VOIR MA VILLE"
 		end
-		if not s.hasDome then
-			domeLabel.Text = "Pas de cloche libre · Reserve : " .. s.stash
-		else
-			domeLabel.Text = ("Cloche : %d/%d places · Reserve : %d"):format(s.used, s.total, s.stash)
+		lastProfile = s
+		baitState, currentBait = s.baits, s.bait
+		paintBaits()
+		domeLabel.Text = ("%d coquillages · Ville %d/%d · Réserve %d"):format(s.coins, s.installed, s.slots, s.reserve)
+		return
+	elseif s.phase == "coins" then
+		if lastProfile then
+			lastProfile.coins = s.coins
+			domeLabel.Text = ("%d coquillages · Ville %d/%d · Réserve %d"):format(s.coins, lastProfile.installed, lastProfile.slots, lastProfile.reserve)
 		end
 		return
 	end
@@ -156,15 +164,15 @@ RunService:BindToRenderStep("FAHCamera", Enum.RenderPriority.Camera.Value + 1, f
 	local vp = camera.ViewportSize
 	camera.CameraType = Enum.CameraType.Scriptable
 	if viewDome and domeZ then
-		-- Vue de sa cloche, depuis le large et au-dessus
-		local c = Vector3.new(domeX, 4, domeZ)
+		-- Vue de sa ville, depuis le large et au-dessus
+		local c = Vector3.new(domeX, 0, domeZ)
 		camera.FieldOfView = 70
-		camera.CFrame = CFrame.lookAt(c + Vector3.new(-30, 34, 0), c)
+		camera.CFrame = CFrame.lookAt(c + Vector3.new(-62, 70, 0), c)
 		smoothCF = nil
 		return
 	end
 	local bait = workspace.FAH_World:FindFirstChild("Bait")
-	local domePos = domeZ and Vector3.new(domeX, 0, domeZ) or nil
+	local domePos = nil -- P2 : la ville est hors de l'etang, le cadrage de peche ne la vise plus
 	local cf, fov = CameraRig.compute(pos, domePos, vp.X / math.max(vp.Y, 1), bait and bait.Position or nil)
 	smoothCF = smoothCF and smoothCF:Lerp(cf, math.min(1, dt * 6)) or cf
 	camera.FieldOfView = fov

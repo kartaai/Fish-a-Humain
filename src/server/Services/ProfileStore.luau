@@ -1,0 +1,129 @@
+-- Fish a Human! P2 · sauvegarde des profils (T03).
+-- DataStore quand il est disponible (jeu publie, acces API) ; sinon memoire du serveur, signalee comme non persistante.
+-- Regles : profil versionne, chargement impossible distinct d'un nouveau joueur, jamais d'ecriture apres un chargement en erreur,
+-- verrou de session pour eviter deux serveurs qui ecrivent le meme profil.
+local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+
+local ProfileStore = {}
+ProfileStore.Version = 1
+ProfileStore.LockSeconds = 120
+local STORE_NAME = RunService:IsStudio() and "FAH_Profiles_Test" or "FAH_Profiles_v1" -- donnees de test isolees
+local serverId = game.JobId ~= "" and game.JobId or ("studio-" .. HttpService:GenerateGUID(false))
+
+local memory = {} -- repli : profils gardes en memoire tant que le serveur vit
+local store
+local mode = "memory"
+do
+	local ok, result = pcall(function()
+		local s = DataStoreService:GetDataStore(STORE_NAME)
+		s:GetAsync("__probe") -- echoue si la place n'est pas publiee ou si l'acces API est coupe
+		return s
+	end)
+	if ok then
+		store, mode = result, "datastore"
+	else
+		warn("[FAH] DataStore indisponible, sauvegarde en memoire seulement : " .. tostring(result))
+	end
+end
+ProfileStore.Mode = mode
+
+function ProfileStore.newProfile()
+	return {
+		Version = ProfileStore.Version,
+		Coins = 0,
+		Humans = {}, -- [Id] = fiche
+		Slots = {}, -- [index] = Id (place occupee dans la ville)
+		Districts = 1,
+		Rod = 1,
+		Decor = {}, -- liste d'identifiants de decor, dans l'ordre des emplacements
+		Dex = {}, -- [Job|Mutation] = os.time() de la decouverte
+		Opened = {}, -- [batiment] = true apres la premiere ouverture (bonus unique, deblocage d'appats)
+		Captures = 0,
+		Spent = 0,
+		PlaySeconds = 0,
+		FirstPurchaseSeconds = nil,
+		LastSeen = os.time(),
+		LastRate = 0, -- revenu par seconde au dernier enregistrement (revenus hors ligne)
+	}
+end
+
+-- Migrations : ajouter ici une etape par version, documentee avant deploiement.
+local function migrate(p)
+	if type(p) ~= "table" then return nil end
+	p.Version = p.Version or 1
+	local fresh = ProfileStore.newProfile()
+	for k, v in pairs(fresh) do
+		if p[k] == nil then p[k] = v end
+	end
+	return p
+end
+
+local function keyFor(userId)
+	return "u_" .. tostring(userId)
+end
+
+-- Retourne profile, status. status : "new", "loaded", "error" (ne pas jouer avec ce profil en ecriture), "locked".
+function ProfileStore.load(userId)
+	local key = keyFor(userId)
+	if mode == "memory" then
+		local saved = memory[key]
+		if saved then return migrate(HttpService:JSONDecode(saved)), "loaded" end
+		return ProfileStore.newProfile(), "new"
+	end
+	local data, status
+	for attempt = 1, 3 do
+		local ok, err = pcall(function()
+			store:UpdateAsync(key, function(old)
+				if old and old.Lock and old.Lock.Server ~= serverId and os.time() - (old.Lock.Time or 0) < ProfileStore.LockSeconds then
+					status = "locked"
+					return nil -- annule l'ecriture
+				end
+				old = old or { Profile = nil }
+				old.Lock = { Server = serverId, Time = os.time() }
+				data = old.Profile
+				status = data and "loaded" or "new"
+				return old
+			end)
+		end)
+		if ok and status ~= "locked" then break end
+		if not ok then
+			status = "error"
+			warn("[FAH] chargement du profil " .. key .. " impossible (essai " .. attempt .. ") : " .. tostring(err))
+		end
+		task.wait(attempt * 2)
+	end
+	if status == "loaded" then return migrate(data), status end
+	if status == "new" then return ProfileStore.newProfile(), status end
+	return nil, status
+end
+
+-- release = true au depart du joueur (libere le verrou)
+function ProfileStore.save(userId, profile, release)
+	local key = keyFor(userId)
+	if mode == "memory" then
+		memory[key] = HttpService:JSONEncode(profile)
+		return true
+	end
+	local ok, err = pcall(function()
+		store:UpdateAsync(key, function(old)
+			old = old or {}
+			if old.Lock and old.Lock.Server ~= serverId and os.time() - (old.Lock.Time or 0) < ProfileStore.LockSeconds then
+				return nil -- un autre serveur possede le profil : ne pas l'ecraser
+			end
+			old.Profile = profile
+			old.Lock = (not release) and { Server = serverId, Time = os.time() } or nil
+			return old
+		end)
+	end)
+	if not ok then warn("[FAH] sauvegarde du profil " .. key .. " impossible : " .. tostring(err)) end
+	return ok
+end
+
+-- Test Studio uniquement : efface un profil de la memoire
+function ProfileStore.wipeMemory(userId)
+	memory[keyFor(userId)] = nil
+end
+
+return ProfileStore

@@ -1,19 +1,33 @@
--- Fish a Human! P1 · configuration publique (aucune regle privee).
+-- Fish a Human! · configuration publique (aucune regle privee).
 return {
 	Beach = { MinX = 3, MaxX = 77, HalfZ = 57, Top = 10 },
 	Zone = { Min = 0.4, Max = 0.7 },
 	NoticeRange = 40,
-	NpcPerJob = 2,
-	MaxPerJob = 3, -- une cloche a 4 places : un metier n'en prend que 3, la 4e reste libre pour l'autre metier
+	NpcPerJob = 2, -- PNJ par metier sur la plage (augmente avec le nombre de joueurs)
+	NpcPerJobPerPlayers = 3, -- +1 PNJ par metier tous les 3 joueurs
 	HookTimeout = 40, -- secondes max entre la morsure et la capture (meme pour la 1re prise assistee)
-	Domes = { Vector3.new(-35, 0, 42), Vector3.new(-35, 0, -42) },
-	Slots = { Vector3.new(-8, 0, -8), Vector3.new(8, 0, -8), Vector3.new(-8, 0, 8), Vector3.new(8, 0, 8) },
+	-- Parcelles des villes (une par joueur, 8 joueurs max).
+	Plots = {
+		Vector3.new(-160, 0, -45), Vector3.new(-160, 0, 45), Vector3.new(-160, 0, -135), Vector3.new(-160, 0, 135),
+		Vector3.new(-260, 0, -45), Vector3.new(-260, 0, 45), Vector3.new(-260, 0, -135), Vector3.new(-260, 0, 135),
+	},
+	JobOrder = { "Farmer", "Cook", "Architect", "Worker", "Optician", "Scientist" },
 	Jobs = {
 		Farmer = { Label = "Agriculteur", Color = Color3.fromRGB(110, 175, 70), Hat = Color3.fromRGB(240, 205, 80), Bait = "Pizza" },
 		Cook = { Label = "Cuisinier", Color = Color3.fromRGB(245, 245, 245), Hat = Color3.fromRGB(255, 255, 255), Bait = "Pan" },
+		Architect = { Label = "Architecte", Color = Color3.fromRGB(70, 120, 220), Hat = Color3.fromRGB(30, 60, 140), Bait = "Plans" },
+		Worker = { Label = "Ouvrier", Color = Color3.fromRGB(240, 150, 40), Hat = Color3.fromRGB(255, 220, 40), Bait = "Hammer" },
+		Optician = { Label = "Opticien", Color = Color3.fromRGB(150, 90, 210), Hat = Color3.fromRGB(230, 230, 255), Bait = "Glasses" },
+		Scientist = { Label = "Scientifique", Color = Color3.fromRGB(200, 235, 245), Hat = Color3.fromRGB(90, 220, 200), Bait = "Flask" },
 	},
+	BaitOrder = { "Pizza", "Pan", "Plans", "Hammer", "Glasses", "Flask" },
+	-- Unlock = batiment dont la premiere ouverture debloque l'appat (nil = disponible des le depart). Tous les appats sont gratuits.
 	Baits = {
 		Pizza = { Label = "Pizza gratuite", Color = Color3.fromRGB(235, 150, 55) },
-		Pan = { Label = "Poele brillante", Color = Color3.fromRGB(195, 200, 215) },
+		Pan = { Label = "Poêle brillante", Color = Color3.fromRGB(195, 200, 215) },
+		Plans = { Label = "Plans roulés", Color = Color3.fromRGB(90, 140, 230), Unlock = "Restaurant" },
+		Hammer = { Label = "Marteau doré", Color = Color3.fromRGB(255, 205, 60), Unlock = "Restaurant" },
+		Glasses = { Label = "Lunettes rondes", Color = Color3.fromRGB(170, 120, 230), Unlock = "Chantier" },
+		Flask = { Label = "Fiole fumante", Color = Color3.fromRGB(90, 230, 200), Unlock = "Chantier" },
 	},
 }
