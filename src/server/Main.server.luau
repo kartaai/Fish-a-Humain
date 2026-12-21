@@ -112,20 +112,6 @@ local function cyl(name, diameter, height, pos, color, parent, material)
 	return p
 end
 local RELIEF = {
-	Metropolis = function(f, r)
-		local c = r.Center
-		block("Road", Vector3.new(6, 0.4, r.Size.Z - 4), Vector3.new(c.X - 13, 10.2, c.Z), Color3.fromRGB(60, 60, 70), 0, true, f)
-		local i = 0
-		for _, x in ipairs({ c.X + 5, c.X + 38 }) do
-			for _, z in ipairs({ c.Z - 60, c.Z - 20, c.Z + 20, c.Z + 60 }) do
-				i += 1
-				local h = 30 + (i * 17) % 60
-				local t = block("Tower", Vector3.new(20, h, 22), Vector3.new(x, 10 + h / 2, z), Color3.fromRGB(120 + (i * 13) % 60, 130, 170), 0, true, f)
-				block("Neon", Vector3.new(20.4, 1.2, 22.4), Vector3.new(x, 10 + h - 3, z), i % 2 == 0 and Color3.fromRGB(80, 240, 255) or Color3.fromRGB(255, 80, 200), 0, false, f).Material = Enum.Material.Neon
-				t.Material = Enum.Material.SmoothPlastic
-			end
-		end
-	end,
 	Volcano = function(f, r)
 		local c = r.Center
 		for i, d in ipairs({ 60, 46, 32, 20 }) do

@@ -67,4 +67,8 @@ A.Jungle={"Cultivateur tropical","Chef des îles","Architecte explorateur","Ouvr
 A.site("La cité des lianes","SunTemple",246,356,1.14,math.pi)
 A.site("Faille orchidée","Grotto",365,364,1.26)
 A.site("Palétuvier géant","Roots",107,585,1.54)
+A.Metropolis={"Hydroponiste","Chef moléculaire","Architecte futuriste","Ouvrier robotique","Opticien cybernétique","Scientifique avancé"}
+A.site("Métro englouti","SeaTube",342,2,1.35)
+A.site("Réacteur des abysses","Dynamo",334,148,1.27)
+A.site("Tours noyées","Spire1",596,187,1.12)
 return A

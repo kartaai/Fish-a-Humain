@@ -1,0 +1,48 @@
+from pathlib import Path
+exec((Path(__file__).parent/'lib.py').read_text(encoding='utf-8-sig'))
+exec((Path(__file__).parent/'shore.py').read_text(encoding='utf-8-sig'))
+town('Metropolis','334579',mint,aqua)
+for j,c in enumerate([pink,aqua,'9b71ff']):
+ h=[36,56,78][j]
+ box(0,0,h*.48,17,18,h,deep,3)
+ for i in [-1,1]:
+  box(i*7,0,h*.52,3.8,19,h*.91,'46568b',1.53)
+  box(i*7,-9.6,h*.5,.71,.22,h*.85,c)
+  for n in range(1,int(h/6)):
+   box(0,i*9.17,n*6,10,.4,2.1,glass if n%4 else c,.22)
+   box(i*9.14,0,n*6,.31,12,2.3,c if n%3 else cream)
+ for n in range(3):box(0,0,h+3*n,20-4*n,19-4*n,2.48,c if n==0 else iron,2.7)
+ tube(0,0,h+11,.42,12,white,6);ball(0,0,h+17,.81,.81,.81,c)
+ finish('Spire'+str(j))
+box(0,0,7,18,14,14,deep,2)
+for i in [-1,1]:
+ box(i*5.25,-7.12,6,6,.45,8,teal,.51)
+ box(i*5.25,-7.5,8,5,.31,3,glass)
+ box(i*2.88,-7.72,4,.34,.47,7,pink)
+for j in range(3):box(0,0,12+j*1.52,20,17,1,mint if j==1 else navy,2.52)
+box(0,-7.57,3,4,.79,6,navy,.56);box(0,-7.98,3,3,.29,5.51,glass)
+finish('Kiosk')
+for s in [-1,1]:
+ box(0,2.5*s,1.42,42,.49,2.5,glass)
+ box(0,2.5*s,2.7,42,.56,.4,pink)
+box(0,0,0,42,6,1,deep);finish('Skywalk')
+box(0,0,0,18,5,4,white,1.84);box(0,0,.4,18.3,5.34,1.67,navy,1.84)
+for j in range(6):box(j*2.45-6,-2.72,.44,1.91,.23,1.1,aqua)
+box(0,-2.62,-1.2,15,.22,.38,pink);finish('Railcar')
+ring(0,0,0,3.56,.36,.33,aqua,8,(1.57,0,0))
+for i in [-1,1]:box(i*.75,0,0,1,.6,3.46,pink,.16,(0,i*.73,0))
+finish('Holo')
+for i in range(-2,3):ring(0,i*6,7,9,.81,.98,iron,14,(1.57,0,0));ring(0,i*6+.56,7,9,.41,.19,aqua,14,(1.57,0,0))
+box(0,0,0,12,28,2,navy)
+for s in [-1,1]:box(5*s,0,1,.52,28,.32,mint)
+finish('SeaTube')
+tube(0,0,7,8,14,deep,8,6)
+for i in range(4):ring(0,0,2+i*3,8.35-i*.46,.89,.54,aqua if i%2 else purple,10)
+for j in [-1,1]:rod((0,0,5),(11*j,0,5),1.71,iron);tube(j*11,0,3,2,7,iron)
+ball(0,0,14,5,5,6,mint);finish('Dynamo')
+box(0,0,0,34,8,.95,navy)
+for i in [-1,1]:
+ box(0,i*3.86,.55,34,.5,.5,aqua)
+ for j in range(4):box(-14+j*9,i*3,1,.76,1,3.6,iron);box(-14+j*9,i*3,3,1,1,.39,mint)
+finish('Terminal')
+save()

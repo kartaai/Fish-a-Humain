@@ -52,7 +52,7 @@ Biomes.Regions = {
 		Center = Vector3.new(500, 0, 40), Size = Vector3.new(120, 0, 160), Color = Color3.fromRGB(160, 170, 195),
 		Walk = { MinX = 444, MaxX = 482, MinZ = -36, MaxZ = 116 },
 		Spots = { Vector3.new(412, 8, -10), Vector3.new(412, 8, 40), Vector3.new(412, 8, 90) },
-		Species = { "Roboticist", "Engineer", "Inventor" }, PerSpecies = 2,
+		Species = { "Roboticist", "Engineer", "Inventor", "Farmer", "Cook", "Optician" }, PerSpecies = 1,
 		Rarity = { 50, 30, 15, 5 }, Mutation = "Cyber", MutationWeight = 7,
 		Fight = { Refuse = 0.12, Bite = 1, Patience = 0.75 }, Reward = { Coins = 1.5, XP = 2 },
 		Text = "Humains intelligents et méfiants : ils examinent et refusent plus souvent.",

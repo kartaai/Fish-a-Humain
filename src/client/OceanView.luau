@@ -24,7 +24,23 @@ local function add(p,k,s,yaw,kind,level,site)
  table.insert(t.items,{p=p,k=k,s=s,y=yaw,kind=kind,l=level or 1,site=site})
 end
 O.add=add
+local function tunnel(o,cf,s)
+ for i=-4,4 do
+  local glass=Instance.new("Part")
+  glass.Name="Verrière" glass.Material=Enum.Material.Glass glass.Transparency=.74 glass.Color=Color3.fromRGB(105,225,249)
+  glass.Anchored=true glass.CanCollide=false glass.CanTouch=false glass.CanQuery=false
+  glass.Size=V(4.72,.24,25)*s glass.CFrame=cf*C(0,7*s,0)*R(0,0,i*math.pi/6)*C(0,8.48*s,0)
+  glass.Parent=o
+ end
+end
 local function scatter()
+ for i=-2,2 do
+  add(V(311+i*19,-168,75+i*5),"TidePlant4",1.65,i,"plant")
+  add(V(338+i*19,-168,116),"Prisms",1,i,"rock")
+  add(V(614+i*24,-168,164),"Spire"..(i%3),.64,i,"rock")
+  add(V(134+i*22,-168,-386),"Prisms",1.46,i,"rock")
+  add(V(234+i*22,-168,310),"Roots",.84,i,"rock")
+ end
  local rng=Random.new(771)
  local r=function(a,b) return rng:NextNumber(a,b) end
  for _,s in ipairs(A.sites) do add(s.p,s.key,s.s,s.yaw,"site",1,s) end
@@ -81,6 +97,7 @@ local function load()
    local cf=C(p-V(0,.27,0))*R(0,v.y,0)
    local o=make(root,v.k,cf,v.s)
    v.o=o v.cf=cf
+   if v.k=="SeaTube" then tunnel(o,cf,v.s) end
    if v.kind=="plant" or v.kind=="reef" then
     o.Color=Color3.fromHSV((v.y*.13)%1,.14,1)
    end

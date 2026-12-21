@@ -49,6 +49,22 @@ layout("Jungle",function(add)
   add("VineBridge",s*38,4,8,1.12)
  end
 end)
+layout("Metropolis",function(add)
+ for i=1,6 do
+  local x=(i-3.5)*24
+  add("Kiosk",x,0,-1,1)
+  add(cfg.JobOrder[i],x,1.1,8,1.82)
+  add("Holo",x,20,1,1,0,"holo")
+  add("Spire"..(i%3),x,0,-23,1+.22*math.sin(i))
+  add("Spire"..((i+1)%3),x,0,-45,1.4)
+ end
+ for i=-1,1 do
+  add("Terminal",i*46,0,58,.93)
+  add("Skywalk",i*42,25,-13,1)
+  add("Skywalk",i*42,37,-25,1)
+ end
+ add("Railcar",0,28,-13,1,0,"train")
+end)
 --NEXT
 return function(O)
  local states={}
@@ -56,6 +72,7 @@ return function(O)
   local function add(key,x,y,z,s,yaw,kind)
    local f=cf*C(x,y,z)*R(0,yaw or 0,0)
    local obj=O.make(state.root,key,f,s,O.P.shadows)
+   if key=="Holo" then obj.Material=Enum.Material.Neon obj.Transparency=.14 end
    if kind then table.insert(state,{obj,f,kind}) end
    task.wait()
   end
