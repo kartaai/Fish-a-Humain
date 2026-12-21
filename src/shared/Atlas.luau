@@ -63,4 +63,8 @@ end
 A.Ice={"Serriste","Chef polaire","Bâtisseur de glace","Ouvrier du froid","Opticien des neiges","Glaciologue"}
 A.site("Palais de givre","IceCave",6,-418,1.47,math.pi)
 A.site("Veine boréale","Prisms",214,-393,1.8)
+A.Jungle={"Cultivateur tropical","Chef des îles","Architecte explorateur","Ouvrier forestier","Opticien aventurier","Naturaliste"}
+A.site("La cité des lianes","SunTemple",246,356,1.14,math.pi)
+A.site("Faille orchidée","Grotto",365,364,1.26)
+A.site("Palétuvier géant","Roots",107,585,1.54)
 return A

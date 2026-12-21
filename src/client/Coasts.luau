@@ -23,6 +23,32 @@ layout("Ice",function(add)
  for _,j in ipairs({-1,1}) do for i=1,4 do add("Berg",j*(76+i*10),-4,10+i*20,1+i*.12,i,"bob") end end
 end)
 
+layout("Jungle",function(add)
+ add("SunTemple",0,3,-23,1.33)
+ for _,s in ipairs({-1,1}) do
+  add("Karst",s*47,0,-36,1.19)
+  add("Falls",s*41,0,-26,1.16,0,"fall")
+  add("VineBridge",s*24,9,-9,1.23)
+  for j=0,5 do add("Canopy",s*(j==2 and 21 or 67),0,-39+j*9,.91+j*.09,j) end
+  for i=1,3 do
+   local x=s*(i*17+2)
+   local z=2-math.abs(i-2)*5
+   add("Stilts",x,0,z,.86)
+   add("Lodge",x,5,z,.86)
+   add(cfg.JobOrder[i+(s==1 and 3 or 0)],x,5.3,z+5.51,1.12)
+  end
+  for j=1,4 do add("Roots",s*73,-11,j*16-15,.66,j) end
+ end
+ for j=-5,5 do
+  add("Hibiscus",j*13,.05,11+math.sin(j)*1.3,1,j*.068)
+  if math.abs(j)%2==1 then add("Hibiscus",j*13,0,49,.73,j*.31) end
+ end
+ for j=-4,3 do add("Beachlet",j*18,0,53+math.cos(j)*2,1.08) end
+ for _,s in ipairs({-1,1}) do
+  for i=0,3 do add("Canopy",s*74,0,7+i*14,.77+i*.08,i) end
+  add("VineBridge",s*38,4,8,1.12)
+ end
+end)
 --NEXT
 return function(O)
  local states={}

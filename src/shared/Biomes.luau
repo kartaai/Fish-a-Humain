@@ -42,7 +42,7 @@ Biomes.Regions = {
 		Center = Vector3.new(300, 0, 540), Size = Vector3.new(150, 0, 110), Color = Color3.fromRGB(80, 160, 75),
 		Walk = { MinX = 232, MaxX = 368, MinZ = 489, MaxZ = 528 },
 		Spots = { Vector3.new(255, 8, 460), Vector3.new(300, 8, 460), Vector3.new(345, 8, 460) },
-		Species = { "Botanist", "Explorer", "Tracker" }, PerSpecies = 2,
+		Species = { "Botanist", "Explorer", "Tracker", "Cook", "Architect", "Scientist" }, PerSpecies = 1,
 		Rarity = { 55, 29, 12, 4 }, Mutation = "Wild", MutationWeight = 7,
 		Fight = { SurgeMult = 0.7, ResistSteps = { 0.25, 0.5, 0.75 }, WalkSpeed = 13 }, Reward = { Coins = 1.35, XP = 1.6 },
 		Text = "Humains rapides et imprévisibles : comportements changeants.",

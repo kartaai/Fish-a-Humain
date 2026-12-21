@@ -112,21 +112,6 @@ local function cyl(name, diameter, height, pos, color, parent, material)
 	return p
 end
 local RELIEF = {
-	Jungle = function(f, r)
-		local c = r.Center
-		for i, h in ipairs({ { 40, 6 }, { 30, 6 }, { 20, 6 }, { 10, 5 } }) do
-			block("Temple" .. i, Vector3.new(h[1], h[2], h[1]), Vector3.new(c.X, 10 + (i - 0.5) * 6, c.Z + 32), Color3.fromRGB(150, 140, 100), 0, true, f)
-		end
-		local rng = Random.new(7)
-		for i = 1, 14 do
-			local x, z = c.X + rng:NextNumber(-68, 68), c.Z + rng:NextNumber(4, 50)
-			if math.abs(x - c.X) > 26 or z < c.Z + 10 then
-				local h = rng:NextNumber(14, 24)
-				cyl("Trunk", 2.5, h, Vector3.new(x, 10 + h / 2, z), Color3.fromRGB(110, 80, 50), f)
-				block("Canopy", Vector3.new(12, 12, 12), Vector3.new(x, 10 + h + 3, z), Color3.fromRGB(40, 130 + i * 4, 50), 0, true, f, Enum.PartType.Ball)
-			end
-		end
-	end,
 	Metropolis = function(f, r)
 		local c = r.Center
 		block("Road", Vector3.new(6, 0.4, r.Size.Z - 4), Vector3.new(c.X - 13, 10.2, c.Z), Color3.fromRGB(60, 60, 70), 0, true, f)
