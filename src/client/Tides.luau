@@ -50,7 +50,11 @@ return function(O)
   for obj,b in pairs(O.beds) do
    local dist=(obj.Position-eye).Magnitude
    if dist>65+P.effective*26 then continue end
-   if b.kind=="plant" and P.motion and not P.reduced then
+   if b.kind=="bed" and P.motion and not P.reduced and dist<90 then
+    local f=O.flow(b.cf.Position)
+    if (b.cf.Position-p).Magnitude<16*b.s then O.grass=true end
+    obj:PivotTo(b.cf*R(.011*math.sin(t*.9+b.y)+f.Z*.0011,.02*math.sin(t*.6+b.y),.012*math.cos(t*1.1+b.y)-f.X*.0011))
+   elseif b.kind=="plant" and P.motion and not P.reduced then
     local offset=obj.Position-p
     local f=O.flow(obj.Position)
     local push=math.max(0,1-offset.Magnitude/15)

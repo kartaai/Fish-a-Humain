@@ -1,7 +1,10 @@
 local V,C,R=Vector3.new,CFrame.new,CFrame.Angles
 local sin,cos=math.sin,math.cos
-local habitats={Start={0,1,2,3,4,7,8,11,6,9,10},Ice={2,13,6,2,13,11},Jungle={1,3,4,5,7,8,9,4,0},Metropolis={2,5,6,6,9,10}}
-local size={.74,.81,.56,.64,1.58,1.88,.97,.8,.91,1.1,2.65,2.11,7,1.37}
+local habitats={Start={0,1,2,3,4,7,8,11,6,9,10,17,17,18,15},Ice={2,13,6,2,13,11,16,16},Jungle={1,3,4,5,7,8,9,4,0,17,15,18},Metropolis={2,5,6,6,9,10,14,14,14}}
+local size={.74,.81,.56,.64,1.58,1.88,.97,.8,.91,1.1,2.65,2.11,7,1.37,2.3,1.15,2.1,.98,1.05}
+local school={[0]=2,[1]=2,[2]=4,[3]=2,[17]=3}
+local tail={[14]=1.9,[15]=3.15,[16]=2.05,[17]=1.5,[18]=1.25}
+local flat={[11]=true,[12]=true,[13]=true,[16]=true} -- nageoire caudale horizontale
 return function(O)
  local A,P=O.A,O.P
  local pods={}
@@ -14,7 +17,8 @@ return function(O)
   local h=habitats[A.zone(p)]
   local k=h[rng:NextInteger(1,#h)]
   if A.safe(p,12) then
-   if k==8 or k==9 then p=O.floor(p)+Vector3.yAxis*1.35 end
+   if k==8 or k==9 then p=O.floor(p)+Vector3.yAxis*1.35
+   elseif k==14 or k==15 then p=O.floor(p)+Vector3.yAxis*rng:NextInteger(9,21) end
    pod(k,p)
   end
  end end
@@ -28,7 +32,7 @@ return function(O)
   local k=a.k
   local key="Swimmer"..k
   if not kit:FindFirstChild(key) then return end
-  local count=k<4 and ((k==2 and (a.travel and 8 or 4) or 2)*q+1) or 1
+  local count=school[k] and ((a.travel and 8 or school[k])*q+1) or 1
   local m=Instance.new("Folder",O.root) m.Name="Pod"..k
   a.model=m a.members={} a.q=q
   if k==8 or k==9 then O.make(m,k==9 and "Atoll1" or "Boulders",C(a.p-Vector3.yAxis*1.65),.74) end
@@ -81,7 +85,7 @@ return function(O)
    b.o:PivotTo(f)
    if k==12 then b.o.LocalTransparencyModifier=math.clamp((d-220)/60,0,1) b.tail.LocalTransparencyModifier=b.o.LocalTransparencyModifier end
    local s=b.s
-   if b.tail then b.tail:PivotTo(f*C(0,0,1.94*s)*(k>=11 and R(wave*.49,0,0) or R(0,wave*.56,0)))
+   if b.tail then b.tail:PivotTo(f*C(0,0,(tail[k] or 1.94)*s)*(flat[k] and R(wave*.49,0,0) or R(0,wave*.56,0)))
    elseif b.l then
     for j=-1,1,2 do
      local hinge=f*C(.79*j*s,0,-.45*s)

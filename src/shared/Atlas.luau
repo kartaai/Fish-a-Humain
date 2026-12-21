@@ -1,7 +1,7 @@
 local cfg=require(script.Parent.Config)
 local B=require(script.Parent.Biomes)
 local V=Vector3.new
-local A={order={"Start","Ice","Jungle","Metropolis"},sites={},animals={"Demoiselle","Papillon lagon","Sardine","Clown corail","Tortue verte","Raie manta","Méduse lune","Hippocampe","Crabe rouge","Poulpe","Requin gris","Dauphin","Baleine bleue","Phoque"},routes={}}
+local A={order={"Start","Ice","Jungle","Metropolis"},sites={},animals={"Demoiselle","Papillon lagon","Sardine","Clown corail","Tortue verte","Raie manta","Méduse lune","Hippocampe","Crabe rouge","Poulpe","Requin gris","Dauphin","Baleine bleue","Phoque","Baudroie abyssale","Murène tachetée","Narval","Chirurgien bleu","Poisson-globe","Mouette rieuse","Manchot","Toucan","Perroquet ara","Papillon azur","Drone livreur"},routes={}}
 function A.zone(p)
  local id,d="Start",math.huge
  for _,k in ipairs(A.order) do
@@ -12,7 +12,7 @@ function A.zone(p)
  return id,d
 end
 function A.safe(p,m)
- for _,s in ipairs(A.sites) do if (p-s.p).Magnitude<18+m then return false end end
+ for _,s in ipairs(A.sites) do if (p-s.p).Magnitude<(s.r or 18)+m then return false end end
  for _,c in ipairs(cfg.Plots) do
   local x,z=p.X-c.X,p.Z-c.Z
   if x*x+z*z<(86+m)^2 or (x>76-m and x<226+m and math.abs(z)<24+m) then return false end
@@ -22,9 +22,9 @@ function A.safe(p,m)
  end
  return true
 end
-function A.site(name,key,x,z,scale,rot)
+function A.site(name,key,x,z,scale,rot,radius)
  local p=V(x,-168,z)
- table.insert(A.sites,{name=name,key=key,p=p,s=scale,yaw=rot or 0,region=A.zone(p)})
+ table.insert(A.sites,{name=name,key=key,p=p,s=scale,yaw=rot or 0,r=radius,region=A.zone(p)})
 end
 A.site("Le Courlis","Wreck",-142,25,1.56,-.63)
 A.site("Porte de nacre","StoneGate",-146,-63,1.31)
@@ -71,4 +71,27 @@ A.Metropolis={"Hydroponiste","Chef moléculaire","Architecte futuriste","Ouvrier
 A.site("Métro englouti","SeaTube",342,2,1.35)
 A.site("Réacteur des abysses","Dynamo",334,148,1.27)
 A.site("Tours noyées","Spire1",596,187,1.12)
+-- P7 : lieux remarquables ajoutes (positions verifiees : hors terrariums, sas et iles)
+for _,v in ipairs({
+ {"Le Grand Galion","Galleon",-202,5,1.25,.5,45},
+ {"Le Roi pêcheur","AnglerKing",-136,-114,1.25,2.6,30},
+ {"L’Avenue engloutie","SunkenTemple",-418,299,1.2,.4,42},
+ {"Cimetière des géants","WhaleBones",-420,-59,1.3,1.1,52},
+ {"Magot du corsaire","TreasureHoard",-301,22,1.5,-.7,18},
+ {"Cercle des murmures","RuneCircle",184,-279,1.3,0,26},
+ {"Bathyscaphe oublié","Bathyscaphe",386,171,1.2,2.2,22},
+ {"Passage luminescent","CavernPass",-56,-339,1.15,.5,42},
+ {"Canyon des courants","CanyonPass",-452,-417,1.15,.9,46},
+ {"Arche des amoureux","Arch0",-30,253,1.2,.3,34},
+ {"Porte du large","Arch0",233,-61,1.25,1.4,34},
+ {"Tunnel de cristal","CavernPass",-23,-517,1.1,1.5,42},
+ {"Cœur de glace","Geode0",229,-472,2.4,0,20},
+ {"Temple de la canopée","SunkenTemple",169,533,1.1,-1.5,42},
+ {"Gorge des lianes","CanyonPass",436,473,1.1,.6,46},
+ {"Balise ancestrale","RuneCircle",400,-109,1.35,.4,26},
+ {"Le Dernier Convoi","Galleon",628,109,1.15,-1.2,45},
+ {"Cellier d’amphores","Amphorae",55,268,1.4,0,18},
+ {"Gardien du silence","AnglerKing",-560,430,1.35,-.8,30},
+ {"Pont du corail","Arch1",-298,421,1.4,2,26},
+}) do A.site(table.unpack(v)) end
 return A
