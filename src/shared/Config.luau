@@ -16,10 +16,10 @@ return {
 	-- La ville appartient au profil, pas a la parcelle (rien de la parcelle n'est sauvegarde).
 	Plots = {
 		Vector3.new(-560, -166, -420), Vector3.new(-330, -166, -440), Vector3.new(-100, -166, -430), Vector3.new(80, -166, -300),
-		Vector3.new(430, -166, -300), Vector3.new(-580, -166, -170), Vector3.new(-330, -166, -180), Vector3.new(-560, -166, 110),
-		Vector3.new(-300, -166, 140), Vector3.new(-560, -166, 420), Vector3.new(-60, -166, 400), Vector3.new(440, -166, 290),
+		Vector3.new(420, -166, -250), Vector3.new(-580, -166, -170), Vector3.new(-330, -166, -180), Vector3.new(-560, -166, 110),
+		Vector3.new(-300, -166, 140), Vector3.new(-560, -166, 420), Vector3.new(-60, -166, 400), Vector3.new(420, -166, 250),
 	},
-	TerrariumRadius = 60, -- = TerrariumData.Radius (modele Blender)
+	TerrariumRadius = 86, -- = TerrariumData.Radius (modele Blender)
 	SwimSpeed = 30,
 	JobOrder = { "Farmer", "Cook", "Architect", "Worker", "Optician", "Scientist" },
 	Jobs = {

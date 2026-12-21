@@ -83,6 +83,7 @@ do
 	for d, def in ipairs(Catalog.Districts) do
 		if TD.Slots[d] then
 			def.Slots, def.House = list(TD.Slots[d]), TD.House[d] or def.House
+			def.Yaws = TD.Yaws[d] -- orientation de chaque lot (facade vers sa rue)
 			local sum = Vector3.zero
 			for _, p in ipairs(def.Slots) do sum += p end
 			def.Center = sum / #def.Slots

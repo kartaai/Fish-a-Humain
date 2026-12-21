@@ -16,8 +16,8 @@ function City.slots(profile)
 	local list = {}
 	for d = 1, math.min(profile.Districts, #Catalog.Districts) do
 		local def = Catalog.Districts[d]
-		for _, p in ipairs(def.Slots) do
-			table.insert(list, { pos = p, house = def.House, district = d })
+		for k, p in ipairs(def.Slots) do
+			table.insert(list, { pos = p, house = def.House, district = d, yaw = def.Yaws and def.Yaws[k] or 0 })
 		end
 	end
 	return list
@@ -183,8 +183,8 @@ function City.render(session)
 		local open = d <= profile.Districts
 		if open or d == profile.Districts + 1 then
 			for k, p in ipairs(def.Slots) do
-				local tile = block(static, (open and "District" or "Locked") .. d .. "_" .. k, Vector3.new(def.House + 2, open and 0.4 or 0.3, def.House + 2),
-					CFrame.new(c + p + Vector3.new(0, open and 0.6 or 0.55, 0)), open and Color3.fromRGB(150, 205, 120) or Color3.fromRGB(200, 200, 220), open and 0 or 0.7)
+				local tile = block(static, (open and "District" or "Locked") .. d .. "_" .. k, Vector3.new(def.House + 2, 0.25, def.House + 2),
+					CFrame.new(c + p + Vector3.new(0, 0.95, 0)) * CFrame.Angles(0, def.Yaws and def.Yaws[k] or 0, 0), open and Color3.fromRGB(150, 205, 120) or Color3.fromRGB(200, 200, 220), open and 0 or 0.7)
 				if not open and k == 1 then
 					local price = City.districtPrice(profile)
 					local mark = block(static, "LockedLabel" .. d, Vector3.new(1, 1, 1), CFrame.new(c + (def.Center or p) + Vector3.new(0, 2, 0)), Color3.new(1, 1, 1), 1)
@@ -199,12 +199,12 @@ function City.render(session)
 	local byIndex = {}
 	for id, k in pairs(index) do byIndex[k] = id end
 	for i, s in ipairs(City.slots(profile)) do
-		local p = c + s.pos
+		local base = CFrame.new(c + s.pos) * CFrame.Angles(0, s.yaw, 0) -- lot oriente vers sa rue (P5.3)
 		if byIndex[i] then
-			block(static, "House" .. i, Vector3.new(s.house, s.house * 0.6, s.house), CFrame.new(p + Vector3.new(0, s.house * 0.3 + 0.4, 0)), Color3.fromRGB(235, 200, 150))
-			block(static, "Roof" .. i, Vector3.new(s.house + 1, 1, s.house + 1), CFrame.new(p + Vector3.new(0, s.house * 0.6 + 0.9, 0)), Color3.fromRGB(190, 70, 60))
+			block(static, "House" .. i, Vector3.new(s.house, s.house * 0.6, s.house), base * CFrame.new(0, s.house * 0.3 + 1.05, 0), Color3.fromRGB(235, 200, 150))
+			block(static, "Roof" .. i, Vector3.new(s.house + 1, 1, s.house + 1), base * CFrame.new(0, s.house * 0.6 + 1.55, 0), Color3.fromRGB(190, 70, 60))
 		else
-			block(static, "Free" .. i, Vector3.new(s.house - 1, 0.2, s.house - 1), CFrame.new(p + Vector3.new(0, 0.9, 0)), Color3.fromRGB(245, 245, 245), 0.4)
+			block(static, "Free" .. i, Vector3.new(s.house - 1, 0.2, s.house - 1), base * CFrame.new(0, 1.15, 0), Color3.fromRGB(245, 245, 245), 0.4)
 		end
 	end
 
@@ -212,8 +212,9 @@ function City.render(session)
 	for _, b in ipairs(City.buildings(profile)) do
 		local def = b.def
 		local p = c + def.Offset
-		local body = block(static, def.Id, Vector3.new(11, 6, 8), CFrame.new(p + Vector3.new(0, 3.4, 0)), def.Color, b.active and 0 or 0.75)
-		block(static, def.Id .. "Roof", Vector3.new(12, 1, 9), CFrame.new(p + Vector3.new(0, 6.9, 0)), Color3.fromRGB(250, 220, 90), b.active and 0 or 0.75)
+		local face = CFrame.lookAt(p, Vector3.new(c.X, p.Y, c.Z)) -- facade vers la place centrale
+		local body = block(static, def.Id, Vector3.new(11, 6, 8), face * CFrame.new(0, 3.9, 0), def.Color, b.active and 0 or 0.75)
+		block(static, def.Id .. "Roof", Vector3.new(12, 1, 9), face * CFrame.new(0, 7.4, 0), Color3.fromRGB(250, 220, 90), b.active and 0 or 0.75)
 		local text
 		if b.active then
 			text = def.Label:upper() .. " · actif"
@@ -238,8 +239,9 @@ function City.render(session)
 			local p = c + (Catalog.CivSpots[k] or Vector3.new(0, 0, 0)) -- dalles economiques du terrarium
 			if lvl > 0 then
 				local h = 3 + lvl
-				local body = block(static, "Civ_" .. bid, Vector3.new(6, h, 6), CFrame.new(p + Vector3.new(0, h / 2 + 0.4, 0)), Color3.fromRGB(120, 170, 220))
-				block(static, "Civ_" .. bid .. "Roof", Vector3.new(7, 0.8, 7), CFrame.new(p + Vector3.new(0, h + 0.8, 0)), Color3.fromRGB(70, 110, 170))
+				local face = CFrame.lookAt(p, Vector3.new(c.X, p.Y, c.Z))
+				local body = block(static, "Civ_" .. bid, Vector3.new(6, h, 6), face * CFrame.new(0, h / 2 + 0.9, 0), Color3.fromRGB(120, 170, 220))
+				block(static, "Civ_" .. bid .. "Roof", Vector3.new(7, 0.8, 7), face * CFrame.new(0, h + 1.3, 0), Color3.fromRGB(70, 110, 170))
 				label(body, ("%s · niv %d"):format(def.Label, lvl), Vector3.new(0, h / 2 + 3, 0), Color3.fromRGB(190, 230, 255))
 			end
 		end
@@ -251,7 +253,7 @@ function City.render(session)
 		local spot = Catalog.DecorSpots[i]
 		if def and spot then
 			local shape = decorId == "Fountain" and Enum.PartType.Cylinder or nil
-			local cf = CFrame.new(c + spot + Vector3.new(0, def.Size.Y / 2 + 0.4, 0))
+			local cf = CFrame.new(c + spot + Vector3.new(0, def.Size.Y / 2 + 0.8, 0))
 			if shape then cf = cf * CFrame.Angles(0, 0, math.pi / 2) end
 			block(static, "Decor_" .. decorId, shape and Vector3.new(def.Size.Y, def.Size.X, def.Size.Z) or def.Size, cf, def.Color, 0, shape)
 		end
@@ -281,7 +283,7 @@ function City.render(session)
 				model.Parent = humans
 				session.models[id] = model
 			end
-			model:PivotTo(CFrame.new(c + s.pos + Vector3.new(0, 3.4, s.house / 2 + 1.6)))
+			model:PivotTo(CFrame.new(c + s.pos) * CFrame.Angles(0, s.yaw, 0) * CFrame.new(0, 3.9, s.house / 2 + 1.6)) -- devant sa maison, cote rue
 		end
 	end
 end

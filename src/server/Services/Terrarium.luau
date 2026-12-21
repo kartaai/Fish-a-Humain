@@ -54,6 +54,9 @@ end
 -- Interieur sans eau, puis relief en Terrain (buttes, pied du dome, talus de sable autour du socle)
 function Terrarium.terrain(terrain, c)
 	terrain:FillBall(c + Vector3.new(0, 4, 0), Data.Radius - 1, Enum.Material.Air)
+	for _, h in ipairs(Data.Hills or {}) do -- collines (calottes de sphere sous le sol)
+		terrain:FillBall(c + Vector3.new(h[1], h[2], h[3]), h[4], Enum.Material.Grass)
+	end
 	local step = Data.Relief.Step
 	for k, cell in ipairs(Data.Relief.Cells) do
 		local h = cell[3]
