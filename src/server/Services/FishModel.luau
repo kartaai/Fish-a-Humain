@@ -95,7 +95,52 @@ function FishModel.attach(root, char)
 	att.Name = "LineAnchor"
 	att.Position = rc:PointToObjectSpace(mouthPos + flat * 0.1)
 	att.Parent = root
+	FishModel.attachRod(fish, fishRoot, frame)
 	return fish
+end
+
+-- P5.4 · canne a peche Maisons V3 (fiche produit) : tenue sur le flanc droit, scion vers l'avant et le haut.
+-- Articulations (comme le squelette Blender) : RodRoot (poisson -> poignee), RodMid et RodTip (segments flexibles),
+-- RodCrank (manivelle) ; le client (FishAnim) anime leurs C0 : lancer, tension, remontee, repos.
+local ModelKit = require(shared:WaitForChild("ModelKit"))
+FishModel.RodMount = CFrame.new(1.35, -0.35, 0.1) * CFrame.Angles(math.rad(-35), 0, 0)
+
+function FishModel.attachRod(fish, fishRoot, frame)
+	local rod = ModelKit.build(ModelKit.Rod, "Canne")
+	for _, d in ipairs(rod.Details:GetChildren()) do d.Parent = rod end
+	rod.Details:Destroy()
+	local rf = frame * FishModel.RodMount
+	rod:PivotTo(rf)
+	local function part(n) return rod:FindFirstChild(n) end
+	local handle, mid, tip, crank = part("RodHandle"), part("Mid"), part("Tip"), part("Crank")
+	local function joint(name, p0, p1, at)
+		local j = CFrame.new(at) * rf.Rotation
+		local w = Instance.new("Weld")
+		w.Name, w.Part0, w.Part1 = name, p0, p1
+		w.C0, w.C1 = p0.CFrame:Inverse() * j, p1.CFrame:Inverse() * j
+		w.Parent = p1
+	end
+	local function bottom(p) return (p.CFrame * CFrame.new(-p.Size.X / 2, 0, 0)).Position end
+	for _, p in ipairs(rod:GetChildren()) do
+		if p:IsA("BasePart") then
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, false, true
+			p.Transparency = 1 -- cachee sous l'eau : le client la fait apparaitre en surface (FishAnim)
+			local owner = p.Name:match("^Mid_") and mid or p.Name:match("^Tip_") and tip or p.Name:match("^Crank_") and crank
+				or (p ~= handle and p ~= mid and p ~= tip and p ~= crank and handle)
+			if owner then
+				local w = Instance.new("WeldConstraint")
+				w.Part0, w.Part1, w.Parent = owner, p, p
+			end
+		end
+	end
+	joint("RodRoot", fishRoot, handle, handle.Position)
+	joint("RodMid", handle, mid, bottom(mid))
+	joint("RodTip", mid, tip, bottom(tip))
+	joint("RodCrank", handle, crank, crank.Position)
+	local a = Instance.new("Attachment")
+	a.Name, a.Position, a.Parent = "RodLine", Vector3.new(tip.Size.X / 2, 0, 0), tip
+	rod.Parent = fish
+	return rod
 end
 
 return FishModel

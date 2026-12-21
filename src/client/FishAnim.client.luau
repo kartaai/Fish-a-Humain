@@ -98,6 +98,62 @@ local function rot(axis, deg)
 	return CFrame.fromAxisAngle(axis, rad(deg))
 end
 
+-- P5.4 · canne tenue dans la nageoire pectorale droite : articulations RodRoot / RodMid / RodTip / RodCrank
+-- (meme squelette que dans Blender). Cachee sous l'eau ; elle sort (fondu + depliage) quand le poisson est en
+-- surface, pret a pecher, ou pendant une peche. Lancer, tension et remontee bougent la nageoire et la canne ensemble.
+local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Config"))
+local MOUNT = CFrame.Angles(math.rad(-35), 0, 0) -- scion vers l'avant et le haut (repere du corps)
+local function rodRig(model)
+	local c = model:FindFirstChild("Canne")
+	if not c then return false end
+	local r = { parts = {}, show = 0 }
+	for _, n in ipairs({ "RodRoot", "RodMid", "RodTip", "RodCrank" }) do
+		local w = c:FindFirstChild(n, true)
+		if not (w and w:IsA("Weld")) then return false end
+		r[n] = { w = w, c0 = w.C0 }
+	end
+	for _, d in ipairs(c:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(r.parts, d) end
+	end
+	return r
+end
+-- Angles (degres) de la canne selon l'etat : epaule (Root, partage avec la nageoire), flexion du scion, manivelle
+local function rodAngles(state, t, p, tension)
+	if state == "cast" then
+		-- armer vers l'arriere puis fouetter vers l'avant ; le scion suit avec du retard
+		local k = math.clamp(p / 0.7, 0, 1)
+		local root = k < 0.35 and 45 * math.sin(k / 0.35 * math.pi / 2) or 45 - 95 * math.sin((k - 0.35) / 0.65 * math.pi / 2) * (1 - 0.4 * k)
+		return root, -25 * math.sin(k * math.pi * 2) * (1 - k), 0
+	elseif state == "tension" then
+		-- canne pliee par le poids de l'humain, tremblements, moulinet qui tourne pour remonter
+		return -6 * tension + 2 * math.sin(t * 17), -(14 + 22 * tension) + 3 * math.sin(t * 23), t * (500 + 400 * tension)
+	elseif state == "joy" then
+		return -20 * math.sin(math.pi * math.clamp(p / 1.2, 0, 1)), 0, p * 900
+	end
+	return 1.5 * math.sin(t * 0.9), 2 * math.sin(t * 1.4), 0
+end
+local function rodPose(rig, root, state, t, p, tension, dt)
+	local r = rig.rod
+	local wantShow = state ~= "idle" or root.Position.Y > Config.Ocean.Surface - 6
+	r.show = math.clamp(r.show + (wantShow and dt or -dt) / 0.35, 0, 1)
+	for _, part in ipairs(r.parts) do part.Transparency = 1 - r.show end
+	if r.show <= 0 then return end
+	local sh, bend, crank = rodAngles(state, t, p, tension)
+	local unfold = (1 - r.show) * 70 -- sortie : la canne se deplie depuis la nageoire
+	local fin = rig.bones.PectoralFin_R
+	local h = rig.h or (root.CFrame * r.RodRoot.c0)
+	local at = fin and fin.TransformedWorldCFrame.Position or h.Position
+	local target = CFrame.new(at) * h.Rotation * MOUNT * CFrame.Angles(math.rad(sh + unfold), 0, 0)
+	r.RodRoot.w.C0 = r.RodRoot.w.Part0.CFrame:Inverse() * target -- Part1 * C1 = Part0 * C0 = repere de l'articulation
+	r.RodMid.w.C0 = r.RodMid.c0 * CFrame.Angles(rad(bend * 0.4 - unfold * 0.5), 0, 0)
+	r.RodTip.w.C0 = r.RodTip.c0 * CFrame.Angles(rad(bend * 0.6 - unfold * 0.8), 0, 0)
+	r.RodCrank.w.C0 = r.RodCrank.c0 * CFrame.Angles(rad(crank % 360), 0, 0)
+end
+local rodTension = 0
+StateRemote.OnClientEvent:Connect(function(s)
+	if s.phase == "tension" and typeof(s.tension) == "number" then rodTension = math.clamp(s.tension, 0, 1) end
+end)
+
 -- Pose cible de chaque os selon l'etat et le temps
 local function pose(rig, state, t, p, moving)
 	local a = rig.axes
@@ -134,6 +190,11 @@ local function pose(rig, state, t, p, moving)
 		out.DorsalFin = CFrame.new(a.DorsalFin.U * 0.2 * e) * rot(a.DorsalFin.S, 15 * e)
 		out.TailFin = rot(a.TailFin.U, 30 * math.sin(p * 14))
 	end
+	-- P5.4 : la nageoire droite tient la canne ; elle porte le geste du lancer et se crispe en tension
+	if state ~= "idle" then
+		local sh = rodAngles(state, t, p, rodTension)
+		out.PectoralFin_R = rot(a.PectoralFin_R.F, -0.6 * sh - 15)
+	end
 	-- clignement : les os ne gerent pas l'echelle ; l'oeil recule dans la tete pendant 0,12 s
 	local blink = os.clock() < rig.blinkUntil
 	out.Eye_L = blink and CFrame.new(-a.Eye_L.F * 0.2) or CFrame.identity
@@ -166,6 +227,7 @@ RunService.RenderStepped:Connect(function(dt)
 				-- orientation du poisson et depart de la ligne a la bouche
 				if rig.weld and rig.weld.Parent then
 					local h = steer(rig, root, dt)
+					rig.h = h
 					rig.weld.C0 = root.CFrame:Inverse() * h * rig.k
 					local att = root:FindFirstChild("LineAnchor")
 					if att and typeof(rig.mouth) == "Vector3" then att.Position = root.CFrame:PointToObjectSpace(h * rig.mouth) end
@@ -179,6 +241,8 @@ RunService.RenderStepped:Connect(function(dt)
 					local bone = rig.bones[n]
 					bone.Transform = bone.Transform:Lerp(cf, alpha)
 				end
+				if rig.rod == nil then rig.rod = rodRig(model) end
+				if rig.rod then rodPose(rig, root, state, now + rig.phase, now - stateStart, pl == player and rodTension or 0, dt) end
 			end
 		end
 	end

@@ -6,6 +6,9 @@ local Catalog = require(shared:WaitForChild("Catalog"))
 local CC = require(shared:WaitForChild("CivCatalog"))
 local HumanFactory = require(script.Parent:WaitForChild("HumanFactory"))
 local NpcFactory = require(script.Parent:WaitForChild("NpcFactory"))
+local ModelKit = require(shared:WaitForChild("ModelKit"))
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 
 local City = {}
 
@@ -150,6 +153,21 @@ local function label(part, text, offset, color)
 	return g
 end
 
+-- Animation de construction : la maison sort du sol en grandissant (rebond), ou change d'age en un pulse
+function City.grow(model, scale, fresh)
+	task.spawn(function()
+		local t0, dur = os.clock(), fresh and 0.9 or 0.6
+		while model.Parent do
+			local a = math.min(1, (os.clock() - t0) / dur)
+			local e = fresh and (1 - (1 - a) ^ 3 + 0.12 * math.sin(a * math.pi)) or (1 + 0.08 * math.sin(a * math.pi))
+			model:ScaleTo(scale * math.max(0.05, e))
+			if a >= 1 then break end
+			RunService.Heartbeat:Wait()
+		end
+		if model.Parent then model:ScaleTo(scale) end
+	end)
+end
+
 -- Position monde d'une place (sol de la maison)
 function City.slotWorld(plotPos, profile, index)
 	local s = City.slots(profile)[index]
@@ -194,19 +212,59 @@ function City.render(session)
 		end
 	end
 
-	-- Maisons : occupees ou libres
+	-- Maisons V3 (P5.4) : la maison du metier de chaque habitant installe, clonee d'un gabarit Blender commun,
+	-- dans un seul Model "Ville" ; conservee d'un rendu a l'autre, elle n'apparait (animee) qu'a l'installation.
 	local index = City.installedIndex(profile)
 	local byIndex = {}
 	for id, k in pairs(index) do byIndex[k] = id end
+	local ville = folder:FindFirstChild("Ville")
+	if not ville then
+		ville = Instance.new("Model")
+		ville.Name = "Ville"
+		ville.Parent = folder
+	end
+	session.houses = session.houses or {}
+	local age = profile.Civ and profile.Civ.Age or 1
+	local wanted = {}
 	for i, s in ipairs(City.slots(profile)) do
 		local base = CFrame.new(c + s.pos) * CFrame.Angles(0, s.yaw, 0) -- lot oriente vers sa rue (P5.3)
-		if byIndex[i] then
-			block(static, "House" .. i, Vector3.new(s.house, s.house * 0.6, s.house), base * CFrame.new(0, s.house * 0.3 + 1.05, 0), Color3.fromRGB(235, 200, 150))
-			block(static, "Roof" .. i, Vector3.new(s.house + 1, 1, s.house + 1), base * CFrame.new(0, s.house * 0.6 + 1.55, 0), Color3.fromRGB(190, 70, 60))
+		local id = byIndex[i]
+		local fiche = id and profile.Humans[id]
+		if fiche then
+			local key = ("%s|%d|%d"):format(fiche.Job, age, i)
+			wanted[id] = true
+			local h = session.houses[id]
+			if not h or h.key ~= key or not h.model.Parent then
+				local fresh = h == nil or (h.key:match("^[^|]+|[^|]+|(%d+)$") ~= tostring(i))
+				if h and h.model.Parent then h.model:Destroy() end
+				local t = ModelKit.houseTemplate(fiche.Job, age)
+				if t then
+					local m = t:Clone()
+					m.Name = "House_" .. id
+					m:SetAttribute("HumanId", id)
+					m:SetAttribute("Slot", i)
+					m:SetAttribute("Job", fiche.Job)
+					m:SetAttribute("Age", age)
+					local scale = s.house / 8
+					m:ScaleTo(scale)
+					m:PivotTo(base * CFrame.new(0, 1.08, 0))
+					m.Parent = ville
+					CollectionService:AddTag(m, "FAHHouse")
+					session.houses[id] = { model = m, key = key }
+					if session.housesReady then City.grow(m, scale, fresh) end
+				end
+			end
 		else
 			block(static, "Free" .. i, Vector3.new(s.house - 1, 0.2, s.house - 1), base * CFrame.new(0, 1.15, 0), Color3.fromRGB(245, 245, 245), 0.4)
 		end
 	end
+	for id, h in pairs(session.houses) do
+		if not wanted[id] then
+			h.model:Destroy()
+			session.houses[id] = nil
+		end
+	end
+	session.housesReady = true
 
 	-- Batiments : actifs en couleur, incomplets en fantome avec le metier manquant et l'indice d'appat
 	for _, b in ipairs(City.buildings(profile)) do

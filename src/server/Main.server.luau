@@ -845,7 +845,8 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	a.diff.Rod.BreakTime += line
 	a.diff.Rod.SlackTime += line
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local anchor = root and root:FindFirstChild("LineAnchor")
+	local rodTip = player.Character and player.Character:FindFirstChild("RodLine", true) -- P5.4 : la ligne part du scion
+	local anchor = (rodTip and rodTip:IsA("Attachment") and rodTip) or (root and root:FindFirstChild("LineAnchor"))
 	if anchor then
 		local att = Instance.new("Attachment")
 		att.Parent = bait
