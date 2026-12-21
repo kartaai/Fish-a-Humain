@@ -9,7 +9,7 @@ function S.key(f)
 	return f.Job.."|"..f.Rarity.."|"..f.Mutation
 end
 function S.preview(f)
-	return {Job=f.Job,FirstName=f.FirstName,SkinId=f.SkinId,Mutation=f.Mutation,Rarity=f.Rarity}
+	return {Region=f.Region or "Start",Job=f.Job,FirstName=f.FirstName,SkinId=f.SkinId,Mutation=f.Mutation,Rarity=f.Rarity}
 end
 function S.record(p,f,mult)
 	local k=S.key(f)

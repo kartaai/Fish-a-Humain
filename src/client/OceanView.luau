@@ -91,6 +91,11 @@ local function load()
  end
 end
 function O.start()
+ O.flow=A.flow
+ task.spawn(require(script.Parent.WaterLight),O)
+ require(script.Parent.Soundscape).start(O)
+ task.spawn(require(script.Parent.Tides),O)
+ task.spawn(require(script.Parent.Coasts),O)
  task.spawn(load)
  task.spawn(require(script.Parent.Shoals),O)
 end

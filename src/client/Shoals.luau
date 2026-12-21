@@ -56,7 +56,7 @@ return function(O)
   end
   local d=(center-eye).Magnitude
   local q=math.min(P.effective,game.UserInputService.TouchEnabled and 2 or 4)
-  if d>(k==12 and 355 or 94+q*26) or (a.travel and not A.safe(center,24)) then
+  if d>(k==12 and 412 or 94+q*26) or (a.travel and not A.safe(center,24)) then
    if a.model then a.model:Destroy() a.model=nil O.swim[a]=nil end
    return
   end
@@ -79,6 +79,7 @@ return function(O)
    local wave=sin(t*(k==12 and 1.2 or k==5 and 2.2 or k==4 and 2.6 or 5.2)+i)
    local f=cf*C(b.off)*R(.044*wave,.104*wave,.055*sin(u))
    b.o:PivotTo(f)
+   if k==12 then b.o.LocalTransparencyModifier=math.clamp((d-220)/60,0,1) b.tail.LocalTransparencyModifier=b.o.LocalTransparencyModifier end
    local s=b.s
    if b.tail then b.tail:PivotTo(f*C(0,0,1.94*s)*(k>=11 and R(wave*.49,0,0) or R(0,wave*.56,0)))
    elseif b.l then

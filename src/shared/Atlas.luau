@@ -34,4 +34,33 @@ A.site("Le veilleur","Sentinel",227,-135,1.5)
 A.site("Trésor des marées","Coffer",-118,335,1.69)
 A.site("L’ancre perdue","Mooring",249,248,2.1)
 A.site("Colonnes d’azur","Vestige",-310,-408,1.4)
+A.routes={
+ {"Dérive",V(-170,-50,20),V(-40,-80,246),68,4},
+ {"Rapide",V(-343,-56,121),V(-390,-54,-286),58,15},
+ {"Remontée",V(-113,-155,11),V(-113,-14,11),42,11},
+ {"Plongée",V(199,-16,216),V(199,-151,216),38,9},
+ {"Vortex",V(285,-140,-246),V(285,-16,-246),76,10},
+ {"Banquise",V(-55,-32,-97),V(118,-53,-464),60,14},
+ {"Canopée",V(102,-55,157),V(295,-32,443),56,12},
+ {"Néon",V(296,-55,422),V(412,-42,54),67,13},
+ {"Courant boréal",V(413,-42,-26),V(178,-64,-463),60,12},
+}
+function A.flow(p)
+ if p.Y>3 or p.Y< -164 then return Vector3.zero end
+ local v=Vector3.zero
+ for i,r in ipairs(A.routes) do
+  local ab=r[3]-r[2]
+  local off=p-r[2]
+  local delta=off-ab*math.clamp(off:Dot(ab)/ab:Dot(ab),0,1)
+  local d=delta.Magnitude
+  if d<r[4] then
+   local dir=i==5 and Vector3.new(-delta.Z,4,delta.X)/math.max(10,d) or ab.Unit
+   v+=dir*r[5]*(1-(d/r[4])^2)
+  end
+ end
+ return v*math.min(1,15/math.max(.1,v.Magnitude),(.02*(p.Y+164))^.5,(3-p.Y)/15)
+end
+A.Ice={"Serriste","Chef polaire","Bâtisseur de glace","Ouvrier du froid","Opticien des neiges","Glaciologue"}
+A.site("Palais de givre","IceCave",6,-418,1.47,math.pi)
+A.site("Veine boréale","Prisms",214,-393,1.8)
 return A

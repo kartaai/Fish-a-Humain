@@ -25,6 +25,12 @@ function B.apply(m,body,an,cf,s,h,age,variant,near)
 		if kind then table.insert(an,{part,base,kind}) end
 		return part
 	end
+	if h[8]=="Ice" or h[8]=="Jungle" or h[8]=="Metropolis" then
+		ornament(h[8].."Trim"..age,0,0,0,1,Color3.new(1,1,1))
+		if h[8]=="Metropolis" and n>=6 then
+			for i=-1,1,2 do ornament("Halo",0,roof+2+i*.65,0,2.7+i*.36,r.Accent,"halo") end
+		end
+	end
 	if n>=2 then
 		local trim=ornament("Braid",0,2.18,1.61,3.49,r.Color)
 		trim.Material=Enum.Material.Metal

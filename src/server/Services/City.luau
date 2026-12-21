@@ -138,7 +138,7 @@ function City.render(session)
 	local homes,levels={},{}
 	for id,k in pairs(City.installedIndex(p)) do
 		local f=p.Humans[id]
-		table.insert(homes,{k,f.Job,f.Mutation,id,f.Rarity,f.SkinId,f.FirstName})
+		table.insert(homes,{k,f.Job,f.Mutation,id,f.Rarity,f.SkinId,f.FirstName,f.Region or "Start"})
 	end
 	table.sort(homes,function(a,b) return a[1]<b[1] end)
 	for _,bid in ipairs(CC.BuildingOrder) do levels[bid]=p.Civ and p.Civ.Levels[bid] or 0 end

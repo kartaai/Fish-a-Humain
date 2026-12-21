@@ -112,17 +112,6 @@ local function cyl(name, diameter, height, pos, color, parent, material)
 	return p
 end
 local RELIEF = {
-	Ice = function(f, r)
-		local c = r.Center
-		local g = block("Glacier", Vector3.new(146, 12, 58), Vector3.new(c.X, 16, c.Z - 24), Color3.fromRGB(235, 245, 255), 0, true, f)
-		g.Material = Enum.Material.Ice
-		for _, w in ipairs({ { Vector3.new(30, 26, 26), Vector3.new(c.X - 35, 35, c.Z - 32) }, { Vector3.new(26, 34, 24), Vector3.new(c.X + 25, 39, c.Z - 36) } }) do
-			local wp = Instance.new("WedgePart")
-			wp.Name, wp.Anchored, wp.Size, wp.Position, wp.Color, wp.Material = "IcePeak", true, w[1], w[2], Color3.fromRGB(210, 235, 255), Enum.Material.Ice
-			wp.Parent = f
-		end
-		block("Igloo", Vector3.new(16, 16, 16), Vector3.new(c.X + 55, 22, c.Z - 20), Color3.fromRGB(250, 250, 255), 0, true, f, Enum.PartType.Ball)
-	end,
 	Jungle = function(f, r)
 		local c = r.Center
 		for i, h in ipairs({ { 40, 6 }, { 30, 6 }, { 20, 6 }, { 10, 5 } }) do
@@ -1380,7 +1369,9 @@ task.spawn(function()
 					s.stamina = math.min(st.Stamina, s.stamina + Biomes.Swim.Regen * dt)
 				end
 				-- ecritures seulement si la valeur change (moins de replication)
-				local speed = sprint and st.SprintSpeed or st.Speed
+				local goal = sprint and st.SprintSpeed or st.Speed
+				s.speed=(s.speed or st.Speed)+(goal-(s.speed or st.Speed))*(1-math.exp(-dt*7))
+				local speed=math.round(s.speed)
 				if hum.WalkSpeed ~= speed then hum.WalkSpeed = speed end
 				local stam = math.floor(s.stamina)
 				if player:GetAttribute("Stamina") ~= stam then player:SetAttribute("Stamina", stam) end

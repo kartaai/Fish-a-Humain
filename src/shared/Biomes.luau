@@ -32,7 +32,7 @@ Biomes.Regions = {
 		Center = Vector3.new(120, 0, -560), Size = Vector3.new(150, 0, 110), Color = Color3.fromRGB(225, 240, 255),
 		Walk = { MinX = 52, MaxX = 188, MinZ = -548, MaxZ = -509 },
 		Spots = { Vector3.new(75, 8, -480), Vector3.new(120, 8, -480), Vector3.new(165, 8, -480) },
-		Species = { "Glaciologist", "IglooBuilder", "PolarFisher" }, PerSpecies = 2,
+		Species = { "Glaciologist", "IglooBuilder", "PolarFisher", "Farmer", "Worker", "Optician" }, PerSpecies = 1,
 		Rarity = { 60, 27, 10, 3 }, Mutation = "Frost", MutationWeight = 7,
 		Fight = { Need = 1.25, ResistTime = 4.5 }, Reward = { Coins = 1.2, XP = 1.3 },
 		Text = "Humains résistants : phases de résistance plus longues.",

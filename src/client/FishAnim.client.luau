@@ -1,3 +1,4 @@
+local currents=require(game.ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Atlas"))
 -- Fish a Human! · animations du poisson riggé (PoissonBloc), jouees par code sur les os (Bone.Transform), cote client.
 -- Pourquoi pas une KeyframeSequence publiee : la place n'est pas publiee, une animation doit etre envoyee sur un compte
 -- Roblox et appartenir au proprietaire du jeu pour se jouer ; ici tout reste dans Git, sans envoi, et suit l'etat en direct.
@@ -306,13 +307,13 @@ local function pose(rig, state, t, p)
 	local w = rig.phase
 	local rear = 3 + 5 * swim + 5 * sprint
 	local peduncle = 5 + 7 * swim + 7 * sprint
-	local tail = 7 + 10 * swim + 10 * sprint
+	local tail = 7 + 11 * swim + 12 * sprint + (rig.brake or 0)*5
 	local turn = math.clamp(rig.turn * 4, -10, 10)
 	out.Rear = rot(a.Rear.U, rear * math.sin(w) - turn * 0.4)
 	out.Peduncle = rot(a.Peduncle.U, peduncle * math.sin(w - 0.85) - turn * 0.6)
 	out.TailFin = rot(a.TailFin.U, tail * math.sin(w - 1.7) - turn * 0.7)
 	-- Les pectorales stabilisent et freinent au repos ; elles se replient pendant le sprint.
-	local finAmplitude = (15 - 5 * swim) * (1 - 0.78 * sprint)
+	local finAmplitude = (15 - 5 * swim + 19*(rig.brake or 0)) * (1 - 0.78 * sprint)
 	local left = finAmplitude * math.sin(w * 0.5 + 0.3)
 	local right = finAmplitude * math.sin(w * 0.5 + 1.1)
 	out.PectoralFin_L = rot(a.PectoralFin_L.F, left + turn * 0.4) * rot(a.PectoralFin_L.U, -24 * sprint)
@@ -391,6 +392,8 @@ RunService.RenderStepped:Connect(function(dt)
 				local inWater = pos.Y <= ocean.Surface + 1.5 and pos.Y >= ocean.Floor
 					and pos.X >= ocean.MinX and pos.X <= ocean.MaxX and pos.Z >= ocean.MinZ and pos.Z <= ocean.MaxZ
 				local moving = not root.Anchored and inWater and speed > 2
+				rig.brake=math.max((rig.brake or 0)*math.exp(-dt*5),math.clamp(((rig.speed or speed)-speed)/8,0,1))
+				rig.speed=speed
 				local swimTarget = moving and math.clamp(speed / Biomes.Swim.Speed, 0, 1) or 0
 				local sprintTarget = moving and hum and hum.WalkSpeed >= Biomes.Swim.SprintSpeed
 					and math.clamp((speed - 16) / 25, 0, 1) or 0
@@ -403,6 +406,8 @@ RunService.RenderStepped:Connect(function(dt)
 				-- Orientation du poisson et depart de la ligne a la bouche.
 				if rig.weld and rig.weld.Parent then
 					local h = steer(rig, root, dt)
+					local stream=currents.flow(pos)
+					h*=CFrame.Angles(-.009*stream.Y+.08*rig.brake,0,stream:Dot(h.RightVector)*.012)
 					rig.h = h
 					rig.weld.C0 = root.CFrame:Inverse() * h * rig.k
 					local att = root:FindFirstChild("LineAnchor")

@@ -72,7 +72,7 @@ local Buildings=require(script.Parent.BuildingAppearance)
 local Looks=require(script.Parent.HumanAppearance)
 Looks.beach()
 local function actor(parent,h)
-	local f={Job=h[2],Mutation=h[3],Rarity=h[5],SkinId=h[6],FirstName=h[7]}
+	local f={Job=h[2],Mutation=h[3],Rarity=h[5],SkinId=h[6],FirstName=h[7],Region=h[8]}
 	return {look=Looks.new(parent,f,.63),job=role(f.Job)-1}
 end
 -- Walk the concentric streets via the nearest radial intersection, then back home.

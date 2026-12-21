@@ -35,6 +35,10 @@ function H.new(parent,f,scale)
 		a.add("Boot"..style,i+2)
 	end
 	a.add("Prop"..job,7)
+	if f.Region=="Ice" or f.Region=="Jungle" or f.Region=="Metropolis" then
+		a.add(f.Region..job,1)
+		a.tool=a.add(f.Region.."Tool"..job,7)
+	end
 	local rank=ranks.ById[f.Rarity] or ranks.List[1]
 	a.rank=rank
 	if rank.Stars>=2 then a.add("Braid",1,rank.Accent) end
@@ -123,6 +127,9 @@ function H.pose(a,base,t,stride,action)
 		if i==4 then
 			local hand=arm*C(.08*s,-s,.12*s)*R(.34,0,0)
 			joint(a,7,hand)
+			if a.tool and a.f.Region=="Metropolis" and not P.reduced then
+				a.tool:PivotTo(hand*R(0,t*1.4,0))
+			end
 			FX.pose(a,root,hand,t,stride)
 		end
 	end

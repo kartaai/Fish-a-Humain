@@ -18,7 +18,7 @@ local function ensureGroups()
 		groups[kind] = group
 	end
 	local function route(sound)
-		if not sound:IsA("Sound") or sound.SoundGroup then return end
+		if not sound:IsA("Sound") or sound.SoundGroup or sound.Name:sub(1,4)=="FAH_" then return end
 		local name = string.lower(sound.Name)
 		local music = sound:GetAttribute("Music") or name:find("music", 1, true) or name:find("musique", 1, true)
 		sound.SoundGroup = groups[music and "music" or "sound"]
@@ -46,7 +46,7 @@ local function track(v)
 	applyEffect(v)
 end
 task.spawn(function()
-	local ambiance=workspace:WaitForChild("FAH_World"):WaitForChild("Ambiance")
+	local ambiance=workspace:WaitForChild("FAH_World"):WaitForChild("Ambiance",45)
 	ambiance.DescendantAdded:Connect(function(v) task.defer(track,v) end)
 	for _,v in ipairs(ambiance:GetDescendants()) do track(v) end
 end)
