@@ -15,6 +15,7 @@ local Exploration = {}
 function Exploration.newExplore()
 	return {
 		XP = 0, Level = 1, Swim = 0, Distance = 0,
+		Animals={},Places={},LegacyAccess={},
 		Discovered = {}, -- [region] = os.time()
 		Regions = {}, -- [region] = { Captures, Perfect, Mutation, Done = { [objectif] = true }, Completed }
 		Achievements = {}, -- [id] = os.time()
@@ -89,6 +90,8 @@ function Exploration.conditionsText(regionId)
 	local r = Biomes.Regions[regionId]
 	local parts = { "pêcheur niveau " .. r.Level }
 	if r.Age > 1 then table.insert(parts, Biomes.AgeLabels[r.Age]:lower() .. " requise") end
+	if r.Prior then table.insert(parts,r.Quota.." prises • "..Biomes.Regions[r.Prior].Short) end
+	if r.Residents then table.insert(parts,r.Residents.." habitants installés") end
 	return table.concat(parts, " · ")
 end
 
@@ -96,7 +99,16 @@ end
 function Exploration.canFish(profile, regionId)
 	local r = Biomes.Regions[regionId]
 	if not r then return false, "Région inconnue." end
+	if profile.Explore.LegacyAccess and profile.Explore.LegacyAccess[regionId] then return true end
 	local missing = {}
+	if r.Prior and regionState(profile.Explore,r.Prior).Captures<r.Quota then
+		table.insert(missing,r.Quota.." prises • "..Biomes.Regions[r.Prior].Label)
+	end
+	if r.Residents then
+		local count=0
+		for _,id in pairs(profile.Slots) do if profile.Humans[id] then count+=1 end end
+		if count<r.Residents then table.insert(missing,r.Residents.." habitants installés") end
+	end
 	if profile.Fisher.Level < r.Level then table.insert(missing, ("pêcheur niveau %d (tu es niveau %d)"):format(r.Level, profile.Fisher.Level)) end
 	local age = profile.Civ and profile.Civ.Age or 1
 	if age < r.Age then table.insert(missing, Biomes.AgeLabels[r.Age]:lower() .. " (âge " .. r.Age .. ")") end
@@ -114,7 +126,9 @@ end
 local function regionSpeciesFound(profile, regionId)
 	for _, sp in ipairs(Biomes.Regions[regionId].Species) do
 		local d = profile.DexStats[sp]
-		if not d or (d.Count or 0) <= 0 then return false end
+		if regionId~="Start" and Config.Jobs[sp] then
+			if not (regionState(profile.Explore,regionId).Jobs or {})[sp] then return false end
+		elseif not d or (d.Count or 0) <= 0 then return false end
 	end
 	return true
 end
@@ -269,6 +283,18 @@ function Exploration.onCapture(profile, regionId, fiche, mult, perfect)
 	local e = profile.Explore
 	local st = regionState(e, regionId)
 	st.Captures += 1
+	st.Jobs=st.Jobs or {}
+	st.Jobs[fiche.Job]=true
+	if not st.Best or st.Best.Mult<mult then
+		st.Best={Job=fiche.Job,Rarity=fiche.Rarity,Mutation=fiche.Mutation,Mult=mult,SkinId=fiche.SkinId,Region=regionId,FirstName=fiche.FirstName}
+	end
+	local lure=Biomes.Regions[regionId].Lure
+	if lure and st.Captures>=3 and not st.LocalPrize then
+		st.LocalPrize=true
+		table.insert(out,"Mission accomplie • Trois prises locales")
+		giveItems(profile,{[lure]=4},out)
+		Exploration.addXP(profile,135,out)
+	end
 	if perfect then st.Perfect += 1 end
 	local region = Biomes.Regions[regionId]
 	if fiche.Mutation and fiche.Mutation ~= "None" then
@@ -319,11 +345,14 @@ function Exploration.summary(profile)
 			end
 			table.insert(objectives, { Id = oid, Text = text, Done = objectiveDone(profile, id, oid), Progress = progress })
 		end
+		if Biomes.Regions[id].Lure then
+			table.insert(objectives,{Id="Local",Text="Trois prises locales • 4 leurres",Progress=math.min(st.Captures,3).."/3",Done=st.LocalPrize or false})
+		end
 		local n, total = Exploration.completion(profile, id)
 		table.insert(regions, {
 			Id = id, Discovered = e.Discovered[id] ~= nil, CanFish = ok, Why = why, CanTravel = travel == true,
 			Conditions = Exploration.conditionsText(id), Completion = math.floor(n / total * 100), Objectives = objectives,
-			Captures = st.Captures,
+			Captures = st.Captures, Best=st.Best,
 		})
 	end
 	local achievements = {}
@@ -335,7 +364,7 @@ function Exploration.summary(profile)
 	local found, total = Exploration.dexTotals(profile)
 	return {
 		Level = e.Level, XP = e.XP, Next = Biomes.xpToNext(e.Level), Max = Biomes.MaxLevel, Swim = Biomes.swimStats(e.Swim),
-		Distance = math.floor(e.Distance), Regions = regions, Achievements = achievements, SecretHints = secrets,
+		Animals=e.Animals,Places=e.Places,Distance = math.floor(e.Distance), Regions = regions, Achievements = achievements, SecretHints = secrets,
 		DexFound = found, DexTotal = total,
 	}
 end

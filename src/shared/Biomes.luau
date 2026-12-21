@@ -28,7 +28,7 @@ Biomes.Regions = {
 		Text = "Humains tranquilles : idéal pour apprendre.",
 	},
 	Ice = {
-		Label = "Côte glacée", Short = "Glace", Level = 3, Age = 1,
+		Label = "Banquise", Short = "Banquise", Level = 10, Age = 1, Prior="Start", Quota=4, Residents=2, Lure="Krill", Bias=.07,
 		Center = Vector3.new(120, 0, -560), Size = Vector3.new(150, 0, 110), Color = Color3.fromRGB(225, 240, 255),
 		Walk = { MinX = 52, MaxX = 188, MinZ = -548, MaxZ = -509 },
 		Spots = { Vector3.new(75, 8, -480), Vector3.new(120, 8, -480), Vector3.new(165, 8, -480) },
@@ -38,7 +38,7 @@ Biomes.Regions = {
 		Text = "Humains résistants : phases de résistance plus longues.",
 	},
 	Jungle = {
-		Label = "Jungle mystérieuse", Short = "Jungle", Level = 7, Age = 1,
+		Label = "Jungle mystérieuse", Short = "Jungle", Level = 20, Age = 2, Prior="Ice", Quota=6, Lure="Guava", Bias=.105,
 		Center = Vector3.new(300, 0, 540), Size = Vector3.new(150, 0, 110), Color = Color3.fromRGB(80, 160, 75),
 		Walk = { MinX = 232, MaxX = 368, MinZ = 489, MaxZ = 528 },
 		Spots = { Vector3.new(255, 8, 460), Vector3.new(300, 8, 460), Vector3.new(345, 8, 460) },
@@ -48,7 +48,7 @@ Biomes.Regions = {
 		Text = "Humains rapides et imprévisibles : comportements changeants.",
 	},
 	Metropolis = {
-		Label = "Métropole futuriste", Short = "Métropole", Level = 12, Age = 2,
+		Label = "Métropole futuriste", Short = "Métropole", Level = 35, Age = 3, Prior="Jungle", Quota=8, Lure="Pulse", Bias=.14,
 		Center = Vector3.new(500, 0, 40), Size = Vector3.new(120, 0, 160), Color = Color3.fromRGB(160, 170, 195),
 		Walk = { MinX = 444, MaxX = 482, MinZ = -36, MaxZ = 116 },
 		Spots = { Vector3.new(412, 8, -10), Vector3.new(412, 8, 40), Vector3.new(412, 8, 90) },

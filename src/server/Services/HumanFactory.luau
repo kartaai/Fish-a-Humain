@@ -41,7 +41,7 @@ function HumanFactory.rollTraits(species, regionId, population)
 		job, secret = Biomes.Secrets[species].Job, species
 	end
 	local dice=population and Rolls.random(regionId,species) or rng
-	local bias=regionId=="Start" and 0 or math.max(0,70-region.Rarity[1])*.007
+	local bias=region.Bias or (regionId=="Start" and 0 or math.max(0,70-region.Rarity[1])*.007)
 	local mutations = {}
 	for _, m in ipairs(Catalog.Mutations) do
 		if not m.Region then

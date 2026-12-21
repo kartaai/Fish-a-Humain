@@ -4,8 +4,11 @@ local FishingCatalog = {}
 
 -- Statistiques de 1 a 10. Puissance : reduit la traction des humains. Precision : elargit la zone verte.
 -- Vitesse : remontee plus rapide. Chance : peut ameliorer la rarete a la capture. Resistance : retarde la casse et la fuite.
-FishingCatalog.RodOrder = { "Wood", "Reinforced", "Pro", "Carbon", "Precision", "Abyss", "Legend" }
+FishingCatalog.RodOrder = { "Wood", "Reinforced", "Pro", "Carbon", "Precision", "Abyss", "Legend", "CrystalRod", "Liana", "Ion" }
 FishingCatalog.Rods = {
+	CrystalRod={Label="Canne boréale",Region="Ice",Price=1490,Level=10,Power=7,Precision=9,Speed=7,Luck=6,Resistance=9},
+	Liana={Label="Tresse de lianes",Region="Jungle",Price=5100,Level=20,Power=9,Precision=9,Speed=10,Luck=8,Resistance=9},
+	Ion={Label="Canne ionique",Region="Metropolis",Price=12400,Level=35,Power=10,Precision=10,Speed=10,Luck=10,Resistance=10},
 	Wood = { Label = "Canne en bois", Price = 0, Level = 1, Power = 2, Precision = 2, Speed = 2, Luck = 1, Resistance = 2 },
 	Reinforced = { Label = "Canne renforcée", Price = 60, Level = 1, Power = 4, Precision = 3, Speed = 4, Luck = 1, Resistance = 4 },
 	Pro = { Label = "Canne de pro", Price = 250, Level = 3, Power = 5, Precision = 5, Speed = 6, Luck = 3, Resistance = 5 },
@@ -31,8 +34,11 @@ FishingCatalog.BaitStats = {
 
 -- Appats speciaux consommables : un exemplaire est consomme a la morsure (un echec d'approche ne coute rien).
 -- Ils n'attirent que les metiers dont l'appat de base est deja debloque.
-FishingCatalog.ConsumableOrder = { "Golden", "Soothing", "Rainbow", "Magnet" }
+FishingCatalog.ConsumableOrder = { "Golden", "Soothing", "Rainbow", "Magnet", "Krill", "Guava", "Pulse" }
 FishingCatalog.Consumables = {
+	Krill={Label="Krill givré",Price=35,Level=10,AllJobs=1,Region="Ice",Hint="Banquise • apaise la résistance"},
+	Guava={Label="Goyave solaire",Price=52,Level=20,AllJobs=1,Region="Jungle",Hint="Jungle • morsure immédiate"},
+	Pulse={Label="Leurre photonique",Price=74,Level=35,AllJobs=1,Region="Metropolis",Hint="Métropole • attraction rare renforcée"},
 	Golden = { Label = "Appât doré", Price = 25, Level = 2, AllJobs = 1, RarityBonus = 0.15, Hint = "attire tous les métiers débloqués, +15 % de chance d’attraction rare" },
 	Soothing = { Label = "Appât apaisant", Price = 20, Level = 3, AllJobs = 0.9, Calm = true, Hint = "l'humain mord sans se méfier, tire et s'emballe moins" },
 	Rainbow = { Label = "Ver arc-en-ciel", Price = 40, Level = 4, AllJobs = 0.8, MutationChance = 0.25, Hint = "25 % de chance d'ajouter une mutation" },

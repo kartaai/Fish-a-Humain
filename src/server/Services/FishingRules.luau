@@ -95,6 +95,10 @@ end
 function Rules.difficulty(traits, rodId, bait, regionId)
 	local rod = Rules.rodEffects(rodId)
 	local fm = Rules.fightMods(traits, regionId)
+	if FC.Rods[rodId] and FC.Rods[rodId].Region and FC.Rods[rodId].Region==regionId then
+		rod.PullMult*=.91
+		rod.SpeedMult*=1.08
+	end
 	local p = PERS[traits.Personality] or PERS.Calm
 	local stars = (Catalog.find(Catalog.Rarities, traits.Rarity) or { Stars = 1 }).Stars
 	local difficulty=math.min(stars,4)+math.max(0,stars-4)*.36

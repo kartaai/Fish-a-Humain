@@ -795,6 +795,13 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 		special, s.special = nil, nil
 	end
 	local baitP = Rules.baitProfile(s.bait, special, Progression.unlockedJobs(unlockedFn(s)))
+	if baitP.Def.Region and baitP.Def.Region==regionId then
+		baitP.Def=table.clone(baitP.Def)
+		baitP.Def.Calm=regionId=="Ice"
+		baitP.Def.InstantBite=regionId=="Jungle"
+		baitP.RarityBonus=regionId=="Metropolis" and .21 or .08
+		for j,w in pairs(baitP.Attraction) do baitP.Attraction[j]=w*1.35 end
+	end
 	local bonus = City.noticeBonus(p) + Civilization.noticeBonus(p)
 	-- Chance affects attraction among already rolled humans, never their displayed rarity.
 	local luck=Rules.rodEffects(p.EquippedRod).UpgradeChance+ (baitP.RarityBonus or 0)+Civilization.luck(p)

@@ -9,7 +9,7 @@ local Progression = require(script.Parent:WaitForChild("Progression"))
 local Exploration = require(script.Parent:WaitForChild("Exploration"))
 
 local ProfileStore = {}
-ProfileStore.Version = 5
+ProfileStore.Version = 6
 ProfileStore.LockSeconds = 120
 local STORE_NAME = RunService:IsStudio() and "FAH_Profiles_Test" or "FAH_Profiles_v1" -- donnees de test isolees
 local serverId = game.JobId ~= "" and game.JobId or ("studio-" .. HttpService:GenerateGUID(false))
@@ -163,6 +163,16 @@ local function migrate(p)
 		if p.Stats then p.Stats.BestStars=convert(p.Stats.BestStars) end
 		for _,stats in pairs(p.DexStats or {}) do stats.BestStars=convert(stats.BestStars) end
 		p.Version=5
+	end
+	if p.Version<6 then
+		Exploration.ensure(p)
+		for id,n in pairs({Ice=3,Jungle=7,Metropolis=12}) do
+			local st=p.Explore.Regions[id]
+			if st.Captures>0 or ((p.Fisher and p.Fisher.Level or 1)>=n and (id~="Metropolis" or (p.Civ and p.Civ.Age or 1)>=2)) then
+				p.Explore.LegacyAccess[id]=true
+			end
+		end
+		p.Version=6
 	end
 	for k, v in pairs(fresh) do
 		if p[k] == nil then p[k] = v end
