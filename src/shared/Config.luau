@@ -8,17 +8,18 @@ return {
 	HookTimeout = 40, -- secondes max entre la morsure et la capture (meme pour la 1re prise assistee)
 	-- Ocean partage (un seul monde) : eau Terrain de Floor a Surface, limites horizontales.
 	-- Surface et Floor sont des multiples de 4 (grille des voxels Terrain).
-	Ocean = { Surface = 8, Floor = -168, MinX = -700, MaxX = 540, MinZ = -580, MaxZ = 580 },
+	Ocean = { Surface = 8, Floor = -168, MinX = -880, MaxX = 760, MinZ = -780, MaxZ = 780 }, -- P5.3 : agrandi pour les terrariums
 	-- P5 : regions, points de peche et populations : voir Biomes.luau (catalogue commun).
-	-- P5.3 : douze parcelles (terrariums) dispersees sur le fond de l'ocean, loin des iles et des bords.
+	-- P5.3 : douze parcelles (terrariums) dispersees sur tout le fond de l'ocean, loin des mondes, des points de peche et des bords.
 	-- Y = fond (-168) + 2 : sol interieur du terrarium, socle visible au-dessus du fond. L'ordre (index 1 a 12) est
 	-- celui de l'attribution : un joueur recoit la premiere parcelle libre a son arrivee, elle se libere a son depart.
 	-- La ville appartient au profil, pas a la parcelle (rien de la parcelle n'est sauvegarde).
-	Plots = {
-		Vector3.new(-560, -166, -420), Vector3.new(-330, -166, -440), Vector3.new(-100, -166, -430), Vector3.new(80, -166, -300),
-		Vector3.new(420, -166, -250), Vector3.new(-580, -166, -170), Vector3.new(-330, -166, -180), Vector3.new(-560, -166, 110),
-		Vector3.new(-300, -166, 140), Vector3.new(-560, -166, 420), Vector3.new(-60, -166, 400), Vector3.new(420, -166, 250),
+	Plots = { -- repartis sur tout l'ocean autour des mondes (>= 380 studs entre deux), du plus proche de l'ile au plus loin
+		Vector3.new(-170, -166, 50), Vector3.new(70, -166, -260), Vector3.new(-60, -166, 430), Vector3.new(610, -166, -130),
+		Vector3.new(610, -166, 250), Vector3.new(-560, -166, 0), Vector3.new(210, -166, -630), Vector3.new(-240, -166, -630),
+		Vector3.new(610, -166, 630), Vector3.new(610, -166, -630), Vector3.new(-730, -166, 630), Vector3.new(-730, -166, -630),
 	},
+
 	TerrariumRadius = 86, -- = TerrariumData.Radius (modele Blender)
 	SwimSpeed = 30,
 	JobOrder = { "Farmer", "Cook", "Architect", "Worker", "Optician", "Scientist" },

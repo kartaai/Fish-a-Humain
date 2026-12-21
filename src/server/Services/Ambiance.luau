@@ -294,7 +294,7 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 		end
 		task.wait()
 	end
-	for k = 1, 260 do
+	for k = 1, 380 do
 		local p = Vector3.new(rng:NextNumber(O.MinX, O.MaxX), y, rng:NextNumber(O.MinZ, O.MaxZ))
 		local r = rng:NextNumber(10, 26)
 		if free(p, r + 14) then terrain:FillBall(p + Vector3.new(0, -r * 0.65, 0), r, k % 7 == 0 and Enum.Material.Rock or Enum.Material.Sand) end
@@ -411,11 +411,17 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 	reefs.Parent = root
 	local placed = 0
 	tries = 0
-	while placed < 190 and tries < 3000 do
+	while placed < 240 and tries < 4000 do
 		tries += 1
-		local near = placed < 100
-		local p = near and Vector3.new(rng:NextNumber(-640, -30), y, rng:NextNumber(-260, 260))
-			or Vector3.new(rng:NextNumber(O.MinX + 20, O.MaxX - 20), y, rng:NextNumber(O.MinZ + 20, O.MaxZ - 20))
+		-- P5.3 : une moitie des recifs en couronne autour des terrariums disperses, le reste dans tout l'ocean
+		local p
+		if placed < 120 then
+			local c = plots[placed % #plots + 1]
+			local a, d = rng:NextNumber(0, math.pi * 2), rng:NextNumber(R + 40, R + 150)
+			p = Vector3.new(c.X + math.cos(a) * d, y, c.Z + math.sin(a) * d)
+		else
+			p = Vector3.new(rng:NextNumber(O.MinX + 20, O.MaxX - 20), y, rng:NextNumber(O.MinZ + 20, O.MaxZ - 20))
+		end
 		if free(p, 14) then
 			placed += 1
 			reef(reefs, p)
@@ -458,7 +464,9 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(0.6, 0.88), NumberSequenceKeypoint.new(1, 1) })
 		beam.Parent = holder
 	end
-	drift(sky, Vector3.new(-335, y + 70, 0), Vector3.new(560, 120, 440), 50, Color3.fromRGB(160, 255, 240), 0.25)
+	for _, c in ipairs(plots) do -- plancton lumineux au-dessus de chaque terrarium
+		drift(sky, Vector3.new(c.X, y + 110, c.Z), Vector3.new(220, 80, 220), 10, Color3.fromRGB(160, 255, 240), 0.25)
+	end
 	drift(sky, Vector3.new(cx, y + 90, cz), Vector3.new(math.min(sx, 2048), 160, math.min(sz, 2048)), 60, Color3.fromRGB(230, 250, 255), 0.18)
 	return root
 end

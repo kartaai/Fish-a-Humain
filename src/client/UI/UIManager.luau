@@ -575,6 +575,76 @@ function M.start()
 		ObserveCam.start(plotPos, function() applyMode() end)
 	end
 
+	-- ===== P5.3 : sas des bulles. Le poisson qui passe la porte d'un terrarium entre en vue interieure ;
+	-- "Nager" (ou B) le fait ressortir par le sas avec une courte animation. Tout est local au client.
+	local TD = require(shared:WaitForChild("TerrariumData"))
+	local TweenService = game:GetService("TweenService")
+	local gate = TD.Layout.Gate
+	local function gateV(c, t) return c + Vector3.new(t[1], t[2], t[3]) end
+	local gateVisit, gateArmed, gateAcc = nil, true, 0
+	local function setFishHidden(hidden)
+		local char = player.Character
+		if not char then return end
+		for _, d in ipairs(char:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = hidden and 1 or 0 end
+		end
+	end
+	local function gateExit()
+		local v = gateVisit
+		gateVisit, gateArmed = nil, false
+		local root = root3()
+		if not v or not root then return end
+		local cam = workspace.CurrentCamera
+		cam.CameraType = Enum.CameraType.Scriptable
+		local dir = Vector3.new(1, 0, 0) -- le sas regarde vers +X
+		root.CFrame = CFrame.lookAt(v.door, v.door + dir)
+		setFishHidden(false)
+		local info = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		TweenService:Create(cam, info, { CFrame = CFrame.lookAt(v.outside - dir * 20 + Vector3.new(0, 7, 0), v.outside + dir * 10) }):Play()
+		local tw = TweenService:Create(root, info, { CFrame = CFrame.lookAt(v.outside, v.outside + dir) })
+		tw:Play()
+		tw.Completed:Wait()
+		root.Anchored = false
+		cam.CameraType = Enum.CameraType.Custom
+	end
+	local function gateEnter(c)
+		local root = root3()
+		if not root then return end
+		closeWindows()
+		local door, outside = gateV(c, gate.Door), gateV(c, gate.Outside)
+		gateVisit = { center = c, door = door, outside = outside }
+		root.Anchored = true
+		-- le poisson file dans le tube jusqu'a la membrane, puis la camera plonge dans la ville
+		local tw = TweenService:Create(root, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { CFrame = CFrame.lookAt(door, door - Vector3.new(1, 0, 0)) })
+		tw:Play()
+		tw.Completed:Wait()
+		setFishHidden(true)
+		ObserveCam.setYaw(90)
+		ObserveCam.start(function() return gateVisit and gateVisit.center end, function(on)
+			applyMode()
+			if not on then task.spawn(gateExit) end
+		end, workspace.CurrentCamera.CFrame)
+		if not ObserveCam.isOn() then -- refus (deja en observation) : on rend la main
+			gateVisit = nil
+			setFishHidden(false)
+			root.Anchored = false
+		end
+	end
+	RunService.Heartbeat:Connect(function(dt)
+		gateAcc += dt
+		if gateAcc < 0.15 then return end
+		gateAcc = 0
+		local root = root3()
+		if not root or gateVisit or ObserveCam.isOn() or st.busy then return end
+		local nearest, nd = nil, math.huge
+		for _, c in ipairs(Config.Plots) do
+			local d = (root.Position - gateV(c, gate.Door)).Magnitude
+			if d < nd then nearest, nd = c, d end
+		end
+		if nd > 28 then gateArmed = true end -- il faut s'eloigner de la porte avant de pouvoir y rentrer a nouveau
+		if gateArmed and nd < 8 and nearest then task.spawn(gateEnter, nearest) end
+	end)
+
 	function applyMode()
 		local obs = ObserveCam.isOn()
 		local busy = st.busy
