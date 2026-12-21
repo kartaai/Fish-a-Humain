@@ -269,6 +269,8 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 	local function nearPlot(p, margin)
 		for _, c in ipairs(plots) do
 			if (Vector3.new(p.X, 0, p.Z) - Vector3.new(c.X, 0, c.Z)).Magnitude < R + margin then return true end
+			-- P5.3 : couloir d'acces au sas (vers +X) toujours degage : aucun recif, rocher, dune ni falaise devant la porte
+			if p.X > c.X + R - 10 and p.X < c.X + R + 140 + margin and math.abs(p.Z - c.Z) < 24 + margin then return true end
 		end
 		return false
 	end

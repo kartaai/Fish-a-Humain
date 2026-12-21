@@ -14,11 +14,12 @@ return {
 	-- Y = fond (-168) + 2 : sol interieur du terrarium, socle visible au-dessus du fond. L'ordre (index 1 a 12) est
 	-- celui de l'attribution : un joueur recoit la premiere parcelle libre a son arrivee, elle se libere a son depart.
 	-- La ville appartient au profil, pas a la parcelle (rien de la parcelle n'est sauvegarde).
-	Plots = { -- repartis sur tout l'ocean autour des mondes (>= 380 studs entre deux), du plus proche de l'ile au plus loin
-		Vector3.new(-170, -166, 50), Vector3.new(70, -166, -260), Vector3.new(-60, -166, 430), Vector3.new(610, -166, -130),
-		Vector3.new(610, -166, 250), Vector3.new(-560, -166, 0), Vector3.new(210, -166, -630), Vector3.new(-240, -166, -630),
-		Vector3.new(610, -166, 630), Vector3.new(610, -166, -630), Vector3.new(-730, -166, 630), Vector3.new(-730, -166, -630),
+	Plots = { -- P5.3 : galaxie de terrariums (>= 354 studs entre deux, jamais 3 alignes, couloir du sas degage), du plus proche de l'ile au plus loin
+		Vector3.new(-240, -166, 160), Vector3.new(-200, -166, -240), Vector3.new(80, -166, 400), Vector3.new(500, -166, -280),
+		Vector3.new(500, -166, 300), Vector3.new(-560, -166, -220), Vector3.new(-180, -166, 640), Vector3.new(360, -166, -640),
+		Vector3.new(-620, -166, 220), Vector3.new(-360, -166, -600), Vector3.new(-720, -166, -560), Vector3.new(-740, -166, 600),
 	},
+
 
 	TerrariumRadius = 86, -- = TerrariumData.Radius (modele Blender)
 	SwimSpeed = 30,
