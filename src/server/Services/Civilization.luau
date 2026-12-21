@@ -85,12 +85,8 @@ function Civilization.workers(profile)
 	return list, byJob
 end
 
-function Civilization.efficiency(profile, fiche)
-	local apt = Catalog.find(Catalog.Aptitudes, fiche.Aptitude)
-	local lvl = CC.workLevel(fiche.WorkSeconds)
-	return (CC.RarityEff[fiche.Rarity] or 1) * (CC.MutationEff[fiche.Mutation] or 1) * (apt and apt.Mult or 1)
-		* (1 + CC.WorkLevelBonus * (lvl - 1)) * (1 + techSum(profile, "Efficiency"))
-end
+local Production=require(script.Parent.Production)
+Civilization.efficiency=Production.efficiency
 
 local function activeEvents(profile, now)
 	local list = {}
@@ -136,7 +132,7 @@ function Civilization.rates(profile, now, withEvents)
 	for _, f in ipairs(workers) do
 		local w = CC.Work[f.Job]
 		if w then
-			base[w.Resource] += CC.BasePerMinute * w.Base * Civilization.efficiency(profile, f)
+			base[w.Resource] += Production.individual(profile,f,CC.BasePerMinute,w.Base)
 			if w.Energy then base.Energy += w.Energy end
 		end
 	end
@@ -518,7 +514,7 @@ function Civilization.summary(profile, now)
 		table.insert(people, { Id = id, Job = f.Job, Rarity = f.Rarity, Mutation = f.Mutation, MutationLabel = mut and mut.Label or f.Mutation, Level = lvl,
 			Name = sp and sp.Label or nil, SpecText = sp and sp.CivText or nil,
 			Eff = math.floor(Civilization.efficiency(profile, f) * 100) / 100,
-			Contribution = math.floor(CC.BasePerMinute * w.Base * Civilization.efficiency(profile, f) * 10) / 10, Resource = w.Resource,
+			Contribution = math.floor(Production.individual(profile,f,CC.BasePerMinute,w.Base) * 10) / 10, Resource = w.Resource,
 			NextIn = lvl < CC.WorkLevelMax and math.max(0, math.ceil((CC.workLevelSeconds(lvl + 1) - (f.WorkSeconds or 0)) / 60)) or nil })
 	end
 	table.sort(people, function(a, b) return a.Contribution > b.Contribution end)

@@ -10,16 +10,18 @@ local CC = require(shared:WaitForChild("CivCatalog"))
 local Biomes = require(shared:WaitForChild("Biomes"))
 local T = require(script.Parent.UITheme)
 local I = require(script.Parent.UIIcons)
+local Preferences = require(script.Parent.Preferences)
 
 local H = T.Hex
 local S = {}
+local Album=require(script.Parent.Collection)
 
 local function hex(c)
 	return string.format("#%02X%02X%02X", math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255))
 end
 local function rarityColor(id)
 	local r = Catalog.find(Catalog.Rarities, id)
-	return r and r.Color or T.White
+	return r and r.Accent or T.White
 end
 local function jobLabel(job)
 	return Config.Jobs[job] and Config.Jobs[job].Label or job
@@ -41,6 +43,11 @@ end
 S.tabsOf = tabsOf
 
 -- ===== Lignes partagees (Pêche et Boutique) =====
+local ROD_TINT = {
+	Wood = Color3.fromRGB(177, 123, 80), Reinforced = Color3.fromRGB(213, 171, 106),
+	Pro = T.Turq, Carbon = Color3.fromRGB(131, 165, 189), Precision = T.Green,
+	Abyss = Color3.fromRGB(155, 110, 231), Legend = T.Yellow,
+}
 local function rodRows(ui, p)
 	for _, rod in ipairs(p.rods) do
 		local def = FC.Rods[rod.Id]
@@ -57,7 +64,7 @@ local function rodRows(ui, p)
 		local stats = {}
 		for _, k in ipairs(FC.StatOrder) do table.insert(stats, FC.StatLabels[k] .. " " .. def[k]) end
 		ui.row({
-			icon = "Peche", title = def.Label,
+			icon = "Peche", previewTint = ROD_TINT[rod.Id], title = def.Label,
 			sub = (rod.Owned and "Possédée • " or "") .. "Niveau " .. def.Level .. "\n" .. table.concat(stats, " · "),
 			actions = { action },
 		})
@@ -100,7 +107,8 @@ S.Peche = {
 					text = "Changer • " .. FC.MissionRerollPrice, style = p.coins >= FC.MissionRerollPrice and "turq" or "grey",
 					fn = function() ui.req("rerollMission", m.Id) end,
 				})
-				ui.row({ icon = icon, title = m.Text, sub = ("%d / %d • %d coquillages et %d XP"):format(m.Progress, m.Count, m.Coins, m.XP), actions = actions, actionWidth = 140 })
+				ui.row({ icon = icon, title = m.Text, sub = ("%d / %d • %d coquillages et %d XP"):format(m.Progress, m.Count, m.Coins, m.XP),
+					progress = m.Progress / math.max(m.Count, 1), actions = actions, actionWidth = 140 })
 			end
 			if #p.missions == 0 then ui.note("Aucune mission pour l'instant.") end
 		elseif tab == "Cannes" then
@@ -140,7 +148,7 @@ S.Ville = {
 			for _, h in ipairs(p.humans) do
 				if h.Slot then
 					n += 1
-					ui.row({ icon = I.forJob(h.Job), title = color(hex(rarityColor(h.Rarity)), h.Title), sub = humanSub(h), actions = { { text = "Retirer", style = "turq", fn = function() ui.req("remove", h.Id) end } } })
+					ui.row({ icon = I.forJob(h.Job), rarityColor = rarityColor(h.Rarity), title = color(hex(rarityColor(h.Rarity)), h.Title), sub = humanSub(h), actions = { { text = "Retirer", style = "turq", fn = function() ui.req("remove", h.Id) end } } })
 				end
 			end
 			if n == 0 then ui.note("Aucun habitant installé : pêche un humain sur la plage !") end
@@ -153,9 +161,9 @@ S.Ville = {
 			end
 			for _, h in ipairs(p.humans) do
 				if not h.Slot then
-					ui.row({ icon = I.forJob(h.Job), title = color(hex(rarityColor(h.Rarity)), h.Title), sub = humanSub(h), actionWidth = 120, actions = {
+					ui.row({ icon = I.forJob(h.Job), rarityColor = rarityColor(h.Rarity), title = color(hex(rarityColor(h.Rarity)), h.Title), sub = humanSub(h), actionWidth = 120, actions = {
 						{ text = "Installer", style = "yellow", fn = function() ui.req("install", h.Id) end },
-						{ text = "Relâcher", style = "red", fn = function() ui.req("release", h.Id) end },
+						{ text = (h.Locked or h.Favorite) and "Protégé" or "Relâcher", style = (h.Locked or h.Favorite) and "grey" or "red", fn = function() if h.Locked or h.Favorite then ui.openScreen("HumanDex","Vitrine") else ui.req("release", h.Id) end end },
 					} })
 				end
 			end
@@ -186,11 +194,14 @@ S.Civilisation = {
 	render = function(tab, p, ui)
 		local c = p.civ
 		if tab == "Bâtiments" then
-			local parts = { color(H.Yellow, p.coins .. " coquillages") }
+			local resourceIcons = { Food = "Pizza", Materials = "Marteau", Energy = "Fiole", Research = "Plans" }
+			local resources = { { name = "Coquillages", icon = "Coquillage", value = p.coins, color = T.Yellow } }
 			for _, res in ipairs(c.Resources) do
-				table.insert(parts, ("%s %d %s"):format(CC.Resources[res.Id].Short, res.Amount, color(H.Green, "(+" .. tostring(res.PerMinute) .. "/min)")))
+				table.insert(resources, { name = CC.Resources[res.Id].Short, icon = resourceIcons[res.Id] or "Civilisation",
+					value = res.Amount, detail = "+" .. tostring(res.PerMinute) .. "/min" })
 			end
-			ui.note(table.concat(parts, "   ") .. "\n" .. color(H.Grey, ("Stockage max %d par ressource • %d habitants actifs"):format(c.Storage, c.Workers)), 40, T.White)
+			ui.stats(resources)
+			ui.note(("Stockage max %d par ressource • %d habitants actifs"):format(c.Storage, c.Workers), 24, T.Muted)
 			for _, e in ipairs(c.Events) do
 				ui.row({ icon = "Marteau", title = e.Label, sub = ("%s%s • %s"):format(e.Text, e.Building and (" (" .. e.Building .. ")") or "", mmss(e.Left)),
 					actions = e.Repair and { { text = "Réparer " .. e.Repair, style = "yellow", fn = function() ui.req("civRepair") end } } or nil })
@@ -205,7 +216,7 @@ S.Civilisation = {
 				end
 				local ok = n.CostOk and n.TechsOk and n.Workers >= n.WorkersNeed
 				ui.row({
-					icon = "Civilisation", title = ("Prochain âge : %s"):format(n.Label), height = 74,
+					icon = "Civilisation", title = ("Prochain âge : %s"):format(n.Label), height = 74, progress = n.Workers / math.max(n.WorkersNeed, 1),
 					sub = color(n.Workers >= n.WorkersNeed and H.Green or H.Red, ("%d / %d habitants actifs"):format(n.Workers, n.WorkersNeed)) .. " • " .. table.concat(techs, ", ") .. "\n" .. table.concat(cost, " · "),
 					actions = { { text = ok and "Passer l'âge" or "Voir les conditions", style = ok and "yellow" or "grey", fn = function() ui.req("civAdvance") end } },
 				})
@@ -399,12 +410,18 @@ local function bestBait(def, sp)
 end
 S.HumanDex = {
 	title = "HumanDex", icon = "HumanDex",
-	tabs = function() return { { key = "None", label = "Normal" }, { key = "Golden", label = "Doré" }, { key = "Giant", label = "Géant" }, { key = "Rainbow", label = "Arc-en-ciel" }, { key = "Region", label = "Régionale" } } end,
+	tabs = function() return tabsOf({"Album","Vitrine","Records","Prestige","Régions"}) end,
 	info = function(p)
-		local ex = p.explore or {}
-		return color(H.Yellow, ("%d / %d profils"):format(ex.DexFound or 0, ex.DexTotal or 0))
+		local n=p.prestige.found
+		return ("%d / 384   •   %.2f %%"):format(n,n/3.84)
 	end,
-	render = function(tab, p, ui)
+	render = function(tab,p,ui)
+		if tab~="Régions" then return Album.render(tab,p,ui) end
+		local types={"None","Golden","Giant","Rainbow","Region"}
+		local labels={"Normale","Dorée","Géante","Arc-en-ciel","Régionale"}
+		ui.chips(types,function(v) return labels[table.find(types,v)] end,function(v) return v==(dexFilters.tab or "None") end,
+			function(v) dexFilters.tab=v ui.redraw() end)
+		tab=dexFilters.tab or "None"
 		ui.chips({ "Region", "Job", "Rarity" }, filterLabel, function(kind) return dexFilters[kind] > 0 end, function(kind)
 			dexFilters[kind] = (dexFilters[kind] + 1) % (#cycleOptions(kind) + 1)
 			ui.redraw()
@@ -460,11 +477,11 @@ S.HumanDex = {
 				local name = def and def.Label or Config.Jobs[sp].Label
 				local bait = Config.Baits[bestBait(def, sp)]
 				ui.card(grid, {
-					icon = (isSecret and not stars) and "Cadenas" or I.forJob(baseJob), dim = not stars,
+					icon = I.forJob(baseJob), silhouette = not stars, dim = not stars,
 					title = stars and (name .. " " .. color(H.Yellow, string.rep("★", stars))) or "???",
 					sub = isSecret and (stars and "Profil secret" or "Profil secret • indices") or bait.Label,
 					subColor = stars and T.Turq or T.Muted,
-					strokeColor = selectedSpecies == sp and T.Turq or nil,
+					strokeColor = selectedSpecies == sp and T.Turq or (stars and Catalog.Rarities[stars] and Catalog.Rarities[stars].Color or nil),
 					onClick = function()
 						selectedSpecies = selectedSpecies ~= sp and sp or nil
 						ui.redraw()
@@ -476,5 +493,99 @@ S.HumanDex = {
 	end,
 }
 
-S.Order = { "Exploration", "Civilisation", "Peche", "Ville", "Boutique", "HumanDex" }
+-- ===== INVENTAIRE : cases d'objets, rarites, equipement =====
+S.Inventaire = {
+	title = "Inventaire", icon = "Plans",
+	tabs = function() return tabsOf({ "Appâts", "Cannes", "Spéciaux", "Humains" }) end,
+	info = function(p) return ("%d habitants • %d réserve"):format(p.installed, p.reserve) end,
+	render = function(tab, p, ui)
+		if tab == "Appâts" then
+			local grid = ui.grid(3, 104)
+			for index, id in ipairs(Config.BaitOrder) do
+				local equipped = not p.special and p.bait == id
+				local locked = p.baits[id] == false
+				ui.card(grid, { order = index, icon = I.Bait[id], title = Config.Baits[id].Label,
+					sub = locked and "À débloquer" or "Disponible", status = equipped and "Équipé" or (locked and "Verrouillé" or "Sélectionner"),
+					statusIcon = locked and "Cadenas" or nil, strokeColor = equipped and T.Yellow or nil, dim = locked,
+					onClick = locked and ui.openBait or function() ui.equipBait(id) end })
+			end
+		elseif tab == "Cannes" then
+			local grid = ui.grid(2, 102)
+			for _, rod in ipairs(p.rods) do
+				if rod.Owned then
+					local def = FC.Rods[rod.Id]
+					ui.card(grid, { icon = "Peche", title = def.Label, sub = "Niveau " .. def.Level,
+						status = rod.Equipped and "Équipée" or "Équiper", strokeColor = rod.Equipped and T.Yellow or T.CardStroke,
+						onClick = function() ui.req("equipRod", rod.Id) end })
+				end
+			end
+		elseif tab == "Spéciaux" then
+			consumableRows(ui, p)
+		else
+			local grid = ui.grid(3, 106)
+			for _, human in ipairs(p.humans) do
+				ui.card(grid, { icon = I.forJob(human.Job), title = human.Title, sub = human.Slot and "Maison " .. human.Slot or "Réserve",
+					status = string.format("×%.2f", human.Mult), statusColor = rarityColor(human.Rarity), strokeColor = rarityColor(human.Rarity),
+					onClick = function() ui.openScreen("Ville", human.Slot and "Habitants" or "Reserve") end })
+			end
+			if #p.humans == 0 then ui.note("Les humains capturés apparaîtront ici.") end
+		end
+	end,
+}
+
+S.Missions = {
+	title = "Missions", icon = "Peche",
+	tabs = function() return tabsOf({ "Pêche", "Exploration" }) end,
+	info = function(p) return #p.missions .. " missions de pêche" end,
+	render = function(tab, p, ui)
+		if tab == "Pêche" then S.Peche.render("Missions", p, ui)
+		else S.Exploration.render("Biomes", p, ui) end
+	end,
+}
+
+S.Parametres = {
+	title = "Paramètres", icon = "Gear",
+	tabs = function() return tabsOf({ "Qualité", "Effets", "Audio" }) end,
+	info = function() return ({"Performance","Équilibré","Élevé","Ultra","Adaptatif"})[Preferences.quality].."  •  "..(Preferences.quality==5 and "Ajustement automatique" or "Qualité graphique") end,
+	render = function(tab, p, ui)
+		if tab == "Audio" then
+			for _, item in ipairs({ { "sound", "Effets sonores" }, { "music", "Musique" } }) do
+				local kind, name = item[1], item[2]
+				local value = Preferences[kind]
+				ui.row({ icon = "Poisson", title = name, sub = ("%d %%"):format(math.round(value * 100)), height = 72,
+					progress = value, actionWidth = 115, actions = {
+						{ text = "−", style = "card", fn = function() Preferences.setVolume(kind, value - 0.25) ui.redraw() end },
+						{ text = "+", style = "turq", fn = function() Preferences.setVolume(kind, value + 0.25) ui.redraw() end },
+					} })
+			end
+		elseif tab=="Qualité" then
+			for i,v in ipairs({
+				{"Performance","Priorité à la fluidité • détails proches"},
+				{"Équilibré","Végétation animée et lumière douce"},
+				{"Élevé","Ombres, éclairages et vue étendue"},
+				{"Ultra","Portée maximale et animation fine"},
+				{"Adaptatif","Ajuste les effets selon la fluidité mesurée"},
+			}) do
+				local active=Preferences.quality==i
+				ui.row({icon=({"Poisson","Carte","Ville","Civilisation","Observer"})[i],title=v[1],sub=v[2],height=53,actionWidth=112,
+					actions={{text=active and "Actif" or "Choisir",style=active and "turq" or "card",
+					fn=function() Preferences.set("quality",i) ui.redraw() end}}})
+			end
+		else
+			ui.note("Qualité des effets",24,T.Turq)
+			local labels={"Faible","Moyenne","Élevée","Ultra"}
+			ui.chips({1,2,3,4},function(i) return labels[i] end,function(i) return Preferences.fx==i end,function(i)
+				Preferences.set("fx",i) ui.redraw()
+			end)
+			for _,v in ipairs({{"reduced","Réduire les animations et flashs"},{"motion","Animations du décor"},{"particles","Particules"},{"bubbles","Bulles"},
+				{"shadows","Ombres décoratives"},{"lights","Effets lumineux"},{"camera","Mouvements de caméra"},{"markers","Marqueurs facultatifs"}}) do
+				local on=Preferences[v[1]]
+				ui.row({icon="Observer",title=v[2],height=58,actionWidth=105,actions={{text=on and "Oui" or "Non",style=on and "turq" or "grey",
+					fn=function() Preferences.set(v[1],not on) ui.redraw() end}}})
+			end
+		end
+	end,
+}
+
+S.Order = { "Inventaire", "HumanDex", "Boutique", "Civilisation", "Missions", "Ville", "Exploration", "Peche", "Parametres" }
 return S

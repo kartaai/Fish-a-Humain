@@ -1,5 +1,4 @@
--- Fish a Human! P5.4 · construit les modeles Maisons V3 et la canne a partir de HouseModels (genere depuis Blender).
--- Gabarits construits une seule fois puis clones ; la geometrie statique est fusionnee par materiau (UnionAsync, serveur).
+-- Kit de la canne.
 local HM = require(script.Parent:WaitForChild("HouseModels"))
 
 local Kit = {}
@@ -33,57 +32,6 @@ function Kit.build(parts, name)
 	end
 	model.WorldPivot = CFrame.identity
 	return model
-end
-
-local templates, folder = {}, nil
-
--- Fusionne les pieces opaques d'un meme materiau (les couleurs d'origine sont gardees : UsePartColor = false)
-local function merge(model)
-	local groups = {}
-	for _, p in ipairs(model:GetChildren()) do
-		if p:IsA("BasePart") and p.Transparency == 0 and p.Material ~= Enum.Material.Neon then
-			groups[p.Material] = groups[p.Material] or {}
-			table.insert(groups[p.Material], p)
-		end
-	end
-	for mat, list in pairs(groups) do
-		if #list >= 2 then
-			local ok, union = pcall(function()
-				return list[1]:UnionAsync({ table.unpack(list, 2) }, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Automatic)
-			end)
-			if ok and union then
-				union.Name, union.UsePartColor = "Body_" .. mat.Name, false
-				union.Anchored, union.CanCollide, union.CanTouch = true, false, false
-				union.Parent = model
-				for _, p in ipairs(list) do p:Destroy() end
-			end
-		end
-	end
-end
-
--- Gabarit d'une maison (metier, age) : construit tout de suite, fusionne en arriere-plan (une seule fois par gabarit)
-function Kit.houseTemplate(job, age)
-	local key = job .. "_" .. age
-	local t = templates[key]
-	if t then return t end
-	local ages = HM.Houses[job]
-	if not ages then return nil end
-	if not folder then
-		folder = Instance.new("Folder")
-		folder.Name = "FAH_HouseTemplates"
-		folder.Parent = game:GetService("ServerStorage")
-	end
-	t = Kit.build(ages[math.clamp(age, 1, 3)], key)
-	t.Parent = folder
-	templates[key] = t
-	task.spawn(function()
-		local copy = t:Clone()
-		copy.Parent = folder
-		merge(copy)
-		templates[key] = copy
-		t:Destroy()
-	end)
-	return t
 end
 
 Kit.Rod = HM.Rod

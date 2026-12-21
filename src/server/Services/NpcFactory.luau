@@ -1,4 +1,4 @@
--- Fish a Human! · modeles provisoires des humains (R6 colore + chapeau + etiquette).
+-- Fish a Human! · squelette physique R6, apparence locale modulaire.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("FishAHuman")
@@ -38,27 +38,14 @@ function NpcFactory.build(traits)
 	for _, p in ipairs(model:GetChildren()) do
 		if p:IsA("BasePart") then p.CanTouch = false end -- aucun Touched dans le jeu
 	end
-	local hat = Instance.new("Part")
-	hat.Name, hat.Size, hat.Color, hat.CanCollide, hat.Massless = "Hat", Vector3.new(2.4, 0.5, 2.4), def.Hat, false, true
-	hat.CanTouch, hat.CanQuery = false, false
-	hat.CFrame = head.CFrame * CFrame.new(0, 0.9, 0)
-	hat.Parent = model
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0, weld.Part1, weld.Parent = head, hat, hat
-	if traits.Secret then
-		-- secret : aura lumineuse
-		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness, light.Parent = sp.Color, 16, 3, root
-	end
-	if mutation and (mutation.Id == "Golden" or mutation.Id == "Magma" or mutation.Id == "Cyber") then
-		for _, p in ipairs(model:GetChildren()) do
-			if p:IsA("BasePart") and p ~= root and p ~= head then p.Material = Enum.Material.Neon end
-		end
-	end
+	HumanFactory.identify(traits)
+	model:SetAttribute("Look",game.HttpService:JSONEncode(traits))
+	model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+	model:AddTag("FAHHuman")
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "Tag"
-	tag.Size, tag.StudsOffset, tag.AlwaysOnTop, tag.Adornee = UDim2.fromOffset(170, 26), Vector3.new(0, 3, 0), true, head
-	tag.MaxDistance = 140
+	tag.Size, tag.StudsOffset, tag.AlwaysOnTop, tag.Adornee = UDim2.fromOffset(170, 26), Vector3.new(0, 3, 0), false, head
+	tag.MaxDistance, tag.Enabled = 100, false
 	local label = Instance.new("TextLabel")
 	label.Size, label.BackgroundTransparency, label.TextScaled = UDim2.fromScale(1, 1), 1, true
 	label.Text, label.Font = HumanFactory.title(traits), Enum.Font.FredokaOne

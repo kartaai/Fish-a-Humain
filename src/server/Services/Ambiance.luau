@@ -1,5 +1,5 @@
 -- Fish a Human! · ambiance du monde sous-marin (demandes de l'equipe du 20/12/2026).
--- Principe : rien de carre. Le relief est sculpte dans le Terrain (dunes de sable, falaises qui cachent les flancs
+-- Secteurs de récifs et forêts rendus côté client. Le relief est sculpte dans le Terrain (dunes de sable, falaises qui cachent les flancs
 -- des iles et les bords de l'ocean, arches et pitons rocheux) ; la vegetation et les coraux sont faits de cylindres
 -- et d'ellipsoides (SpecialMesh Sphere). Surface lumineuse vue d'en dessous et rayons de lumiere.
 -- Decor seul : aucune piece n'a de collision (les verres des terrariums gardent la leur), rien ne touche le gameplay.
@@ -39,19 +39,11 @@ local function light(p, color, range, brightness, kind)
 end
 
 -- Cylindre debout (l'axe des cylindres Roblox est X)
-local function disc(parent, name, diameter, height, pos, color, material)
-	return part(parent, name, Vector3.new(height, diameter, diameter), CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2), color, material, Enum.PartType.Cylinder)
-end
-
--- Tube rond de a vers b
 local function tube(parent, name, a, b, thick, color, material)
 	local len = (b - a).Magnitude
 	return part(parent, name, Vector3.new(len, thick, thick), CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0), color, material, Enum.PartType.Cylinder)
 end
 
-local GOLD, BRASS = Color3.fromRGB(214, 170, 92), Color3.fromRGB(150, 112, 60)
-local CYAN = Color3.fromRGB(90, 235, 255)
-local CORALS = { Color3.fromRGB(255, 95, 150), Color3.fromRGB(255, 140, 60), Color3.fromRGB(190, 90, 255), Color3.fromRGB(255, 220, 90), Color3.fromRGB(80, 230, 200) }
 local GLOWS = { Color3.fromRGB(120, 255, 220), Color3.fromRGB(200, 120, 255), Color3.fromRGB(255, 150, 210), Color3.fromRGB(110, 200, 255) }
 
 -- ===== Eclairage : eau claire de jour, halos =====
@@ -92,77 +84,6 @@ function Ambiance.lighting()
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(170, 165, 150))
 end
 
--- ===== Terrarium : socle rond, cerclage et nervures en laiton, lanterne, projecteurs =====
-function Ambiance.terrarium(parent, i, c, R, glass)
-	local f = Instance.new("Model")
-	f.Name = "TerrariumDecor" .. i
-	if glass then
-		glass.Material, glass.Transparency, glass.Reflectance, glass.Color = Enum.Material.Glass, 0.72, 0.12, Color3.fromRGB(200, 240, 255)
-	end
-	local center = c + Vector3.new(0, 4, 0)
-	disc(f, "Plinth", R * 2 + 16, 3, c + Vector3.new(0, -2.2, 0), Color3.fromRGB(70, 82, 92), Enum.Material.Slate)
-	disc(f, "Step", R * 2 + 9, 2, c + Vector3.new(0, -0.2, 0), Color3.fromRGB(110, 120, 128), Enum.Material.Marble)
-	disc(f, "GlowTrim", R * 2 + 10, 0.5, c + Vector3.new(0, 0.9, 0), CYAN, Enum.Material.Neon).Transparency = 0.15
-	local function ring(y, thick, color, segs)
-		local r = math.sqrt(math.max(1, R * R - (y - center.Y) ^ 2)) + 0.4
-		local prev
-		for k = 0, segs do
-			local a = k / segs * math.pi * 2
-			local pnt = Vector3.new(center.X + math.cos(a) * r, y, center.Z + math.sin(a) * r)
-			if prev then tube(f, "Ring", prev, pnt, thick, color, Enum.Material.Metal) end
-			prev = pnt
-		end
-	end
-	ring(c.Y + 1.2, 1.6, GOLD, 32)
-	ring(center.Y + R * 0.45, 0.9, BRASS, 28)
-	for m = 0, 7 do
-		local a = m / 8 * math.pi * 2
-		local prev
-		for k = 0, 9 do
-			local t = -0.05 + k / 9 * (math.pi / 2 + 0.05)
-			local pnt = center + Vector3.new(math.cos(a) * math.cos(t) * (R + 0.4), math.sin(t) * (R + 0.4), math.sin(a) * math.cos(t) * (R + 0.4))
-			if prev then tube(f, "Rib", prev, pnt, 0.8, BRASS, Enum.Material.Metal) end
-			prev = pnt
-		end
-	end
-	local topY = center.Y + R + 0.4
-	disc(f, "Crown", 10, 1.5, Vector3.new(c.X, topY + 0.6, c.Z), GOLD, Enum.Material.Metal)
-	light(part(f, "Lantern", Vector3.new(4, 4, 4), CFrame.new(c.X, topY + 3.4, c.Z), Color3.fromRGB(255, 230, 160), Enum.Material.Neon, Enum.PartType.Ball), Color3.fromRGB(255, 220, 150), 40, 2)
-	disc(f, "Spire", 0.6, 5, Vector3.new(c.X, topY + 7.5, c.Z), GOLD, Enum.Material.Metal)
-	for m = 0, 3 do
-		local a = (m + 0.5) / 4 * math.pi * 2
-		local pos = Vector3.new(c.X + math.cos(a) * (R + 3), c.Y + 1.6, c.Z + math.sin(a) * (R + 3))
-		local lamp = part(f, "Spot", Vector3.new(1.6, 1.6, 1.6), CFrame.lookAt(pos, center + Vector3.new(0, R * 0.6, 0)), CYAN, Enum.Material.Neon, Enum.PartType.Ball)
-		local s = light(lamp, Color3.fromRGB(150, 230, 255), 60, 3, "SpotLight")
-		s.Angle, s.Face = 50, Enum.NormalId.Front
-	end
-	f.Parent = parent
-end
-
--- ===== Vegetation et coraux =====
--- Algue geante : tige ondulee de cylindres, feuilles en ellipsoides, bulbe lumineux au sommet
-local function kelp(parent, base, height)
-	local m = Instance.new("Model")
-	m.Name = "GiantKelp"
-	local green = Color3.fromRGB(70 + rng:NextInteger(0, 40), 140 + rng:NextInteger(0, 50), 60)
-	local phase, lean = rng:NextNumber(0, 6.28), Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * 0.06
-	local prev = base
-	local segs = math.floor(height / 9)
-	for k = 1, segs do
-		local y = k * 9
-		local pnt = base + Vector3.new(math.sin(phase + k * 0.6) * 1.8, y, math.cos(phase + k * 0.45) * 1.8) + lean * y
-		tube(m, "Stalk", prev, pnt, 1.1, green:Lerp(Color3.fromRGB(150, 130, 60), k / segs * 0.4), Enum.Material.SmoothPlastic)
-		local side = k % 2 == 0 and 1 or -1
-		local leafPos = pnt + Vector3.new(side * 3, -2, rng:NextNumber(-1, 1))
-		blob(m, "Leaf", Vector3.new(7, 1, 3), CFrame.lookAt(leafPos, pnt) * CFrame.Angles(0, math.pi / 2, side * 0.5), green, Enum.Material.Grass)
-		prev = pnt
-	end
-	local bulb = part(m, "Bulb", Vector3.new(2.4, 2.4, 2.4), CFrame.new(prev + Vector3.new(0, 1.2, 0)), Color3.fromRGB(255, 225, 110), Enum.Material.Neon, Enum.PartType.Ball)
-	if rng:NextNumber() < 0.3 then light(bulb, Color3.fromRGB(255, 220, 120), 18, 1.2) end
-	m.Parent = parent
-end
-
--- Corail-champignon geant : pied, chapeau ellipsoide, dessous lumineux
 local function treeCoral(parent, base, height)
 	local m = Instance.new("Model")
 	m.Name = "TreeCoral"
@@ -181,46 +102,6 @@ local function treeCoral(parent, base, height)
 end
 
 -- Petit recif : rocher arrondi, corail, anemone, algues
-local function reef(parent, pos)
-	local m = Instance.new("Model")
-	m.Name = "Reef"
-	local col = CORALS[rng:NextInteger(1, #CORALS)]
-	blob(m, "Rock", Vector3.new(rng:NextNumber(7, 14), rng:NextNumber(4, 7), rng:NextNumber(7, 14)), CFrame.new(pos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0),
-		Color3.fromRGB(85, 95, 105), Enum.Material.Rock)
-	local kind = rng:NextInteger(1, 4)
-	if kind == 1 then
-		for b = 1, rng:NextInteger(4, 7) do
-			local s = pos + Vector3.new(rng:NextNumber(-3, 3), 3, rng:NextNumber(-3, 3))
-			local tip = s + Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(5, 10), rng:NextNumber(-3, 3))
-			tube(m, "Branch", s, tip, 1, col, Enum.Material.SmoothPlastic)
-			part(m, "Tip", Vector3.new(1.6, 1.6, 1.6), CFrame.new(tip), col:Lerp(Color3.new(1, 1, 1), 0.35), Enum.Material.Neon, Enum.PartType.Ball)
-		end
-	elseif kind == 2 then
-		blob(m, "Brain", Vector3.new(8, 5, 8), CFrame.new(pos + Vector3.new(0, 4.5, 0)), col, Enum.Material.Pebble)
-		for b = 1, 5 do
-			part(m, "Bud", Vector3.new(2, 2, 2), CFrame.new(pos + Vector3.new(rng:NextNumber(-5, 5), 3.5, rng:NextNumber(-5, 5))), CORALS[rng:NextInteger(1, #CORALS)], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-		end
-	elseif kind == 3 then
-		local stem = pos + Vector3.new(0, 3.5, 0)
-		for b = 1, 10 do
-			local a = b / 10 * math.pi * 2
-			tube(m, "Tentacle", stem, stem + Vector3.new(math.cos(a) * 2.4, rng:NextNumber(2.5, 4.5), math.sin(a) * 2.4), 0.5, col:Lerp(Color3.new(1, 1, 1), 0.2), Enum.Material.Neon)
-		end
-		light(part(m, "Heart", Vector3.new(2.4, 2.4, 2.4), CFrame.new(stem + Vector3.new(0, 0.6, 0)), col, Enum.Material.Neon, Enum.PartType.Ball), col, 22, 1.6)
-	else
-		local a = rng:NextNumber(0, 6.28)
-		blob(m, "Fan", Vector3.new(11, 9, 0.6), CFrame.new(pos + Vector3.new(0, 7, 0)) * CFrame.Angles(0, a, 0), col, Enum.Material.Glass).Transparency = 0.3
-		tube(m, "FanStem", pos + Vector3.new(0, 2, 0), pos + Vector3.new(0, 6, 0), 0.8, col, Enum.Material.SmoothPlastic)
-	end
-	for k = 1, rng:NextInteger(2, 5) do
-		local b = pos + Vector3.new(rng:NextNumber(-8, 8), 0, rng:NextNumber(-8, 8))
-		local h = rng:NextNumber(8, 18)
-		tube(m, "Grass", b, b + Vector3.new(rng:NextNumber(-1.5, 1.5), h, rng:NextNumber(-1.5, 1.5)), 0.7, Color3.fromRGB(60, 150 + rng:NextInteger(0, 60), 80), Enum.Material.Grass)
-	end
-	m.Parent = parent
-end
-
--- Cristaux lumineux plantes dans la roche
 local function crystals(parent, pos)
 	local glow = GLOWS[rng:NextInteger(1, #GLOWS)]
 	for k = 1, rng:NextInteger(3, 5) do
@@ -259,7 +140,7 @@ end
 -- ===== Construction complete =====
 -- plots : centres des terrariums ; R : rayon ; glasses[i] : verre du terrarium i ; O : Config.Ocean ;
 -- regions : Biomes.Regions (iles a contourner)
-function Ambiance.build(world, plots, R, glasses, O, regions)
+function Ambiance.build(world, plots, R, O, regions)
 	Ambiance.lighting()
 	local root = Instance.new("Folder")
 	root.Name = "Ambiance"
@@ -380,6 +261,13 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 	local flora = Instance.new("Folder")
 	flora.Name = "Flora"
 	flora.Parent = root
+	-- Positions par secteur, rendues en maillages instanciés côté client.
+	local sectors = {}
+	local function scatter(p, kind, height)
+		local key = ("%d:%d"):format(math.floor(p.X/128), math.floor(p.Z/128))
+		sectors[key] = sectors[key] or {}
+		table.insert(sectors[key], {math.round(p.X), math.round(p.Z), kind, math.round(height)})
+	end
 	local forests = {}
 	for k = 1, 7 do
 		local p
@@ -392,7 +280,7 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 	for _, f in ipairs(forests) do
 		for k = 1, 16 do
 			local p = f + Vector3.new(rng:NextNumber(-45, 45), 0, rng:NextNumber(-45, 45))
-			if free(p, 6) then kelp(flora, p, rng:NextNumber(50, math.min(150, O.Surface - y - 20))) end
+			if free(p, 6) then scatter(p, 0, rng:NextNumber(50, math.min(150, O.Surface - y - 20))) end
 		end
 		task.wait()
 	end
@@ -426,12 +314,15 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 		end
 		if free(p, 14) then
 			placed += 1
-			reef(reefs, p)
+			scatter(p, placed%4+1, 84+placed%37)
 			if placed % 14 == 0 then bubbles(reefs, p + Vector3.new(9, 0, 0)) end
 			if placed % 25 == 0 then task.wait() end
 		end
 	end
 
+	for key, points in pairs(sectors) do
+		reefs:SetAttribute(key:gsub(":", "_"):gsub("-", "m"):gsub("^","S"), game.HttpService:JSONEncode(points))
+	end
 	-- 6) Lumiere d'en haut : surface claire vue d'en dessous, rayons, plancton
 	local sky = Instance.new("Folder")
 	sky.Name = "Surface"
@@ -467,7 +358,7 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 		beam.Parent = holder
 	end
 	for _, c in ipairs(plots) do -- plancton lumineux au-dessus de chaque terrarium
-		drift(sky, Vector3.new(c.X, y + 110, c.Z), Vector3.new(220, 80, 220), 10, Color3.fromRGB(160, 255, 240), 0.25)
+		drift(sky, Vector3.new(c.X, y + 110, c.Z), Vector3.new(220, 80, 220), 5, Color3.fromRGB(160, 255, 240), 0.25)
 	end
 	drift(sky, Vector3.new(cx, y + 90, cz), Vector3.new(math.min(sx, 2048), 160, math.min(sz, 2048)), 60, Color3.fromRGB(230, 250, 255), 0.18)
 	return root

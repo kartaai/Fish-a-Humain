@@ -64,7 +64,7 @@ local PERS = {
 	Wary = { Pull = 0.04, SurgeEvery = 3.5, Bite = 2.5, Refuse = 0.3 },
 }
 local SIZE = { Petit = { Pull = -0.02, Need = 0.85 }, Moyen = { Pull = 0, Need = 1 }, Grand = { Pull = 0.04, Need = 1.2 } }
-local MUT = { None = {}, Golden = { Pull = 0.02, Surge = 0.8 }, Giant = { Pull = 0.05, Need = 1.25 }, Rainbow = { Pull = 0.03, Surge = 0.7 },
+local MUT = { Crystal={Pull=.02}, Ghost={Surge=.82}, Cosmic={Need=1.1}, Singularity={Pull=.025,Need=1.12}, None = {}, Golden = { Pull = 0.02, Surge = 0.8 }, Giant = { Pull = 0.05, Need = 1.25 }, Rainbow = { Pull = 0.03, Surge = 0.7 },
 	Frost = { Need = 1.2, Surge = 1.1 }, Wild = { Pull = 0.02, Surge = 0.65 }, Cyber = { Pull = 0.02, Surge = 0.85 }, Magma = { Pull = 0.05, Surge = 0.75 } }
 
 -- Profil de combat d'un humain selon ses traits, la canne et l'appat
@@ -97,24 +97,25 @@ function Rules.difficulty(traits, rodId, bait, regionId)
 	local fm = Rules.fightMods(traits, regionId)
 	local p = PERS[traits.Personality] or PERS.Calm
 	local stars = (Catalog.find(Catalog.Rarities, traits.Rarity) or { Stars = 1 }).Stars
+	local difficulty=math.min(stars,4)+math.max(0,stars-4)*.36
 	local size = SIZE[traits.Size] or SIZE.Moyen
 	local mut = MUT[traits.Mutation] or {}
 	local calm = bait.Def.Calm == true
-	local pull = (0.06 + p.Pull + 0.025 * (stars - 1) + size.Pull + (mut.Pull or 0) + fm.Pull) * rod.PullMult
-	local surgeEvery = math.max(2.2, (p.SurgeEvery - 0.7 * (stars - 1)) * (mut.Surge or 1) * fm.SurgeMult)
-	local surgeForce = 0.5 + (p.SurgeForce or 0) + 0.05 * (stars - 1) + fm.SurgeForce
+	local pull = (0.06 + p.Pull + 0.025 * (difficulty - 1) + size.Pull + (mut.Pull or 0) + fm.Pull) * rod.PullMult
+	local surgeEvery = math.max(2.2, (p.SurgeEvery - 0.7 * (difficulty - 1)) * (mut.Surge or 1) * fm.SurgeMult)
+	local surgeForce = 0.5 + (p.SurgeForce or 0) + 0.05 * (difficulty - 1) + fm.SurgeForce
 	if calm then
 		pull, surgeEvery, surgeForce = pull * 0.6, surgeEvery * 2, surgeForce * 0.5
 	end
 	local likes = bait.Likes[traits.Personality] or 1
-	local refuse = calm and 0 or math.min(0.6, math.max(0, (p.Refuse + 0.05 * (stars - 1)) * (likes > 1 and 0 or 1) * (2 - likes)) + fm.Refuse)
+	local refuse = calm and 0 or math.min(0.6, math.max(0, (p.Refuse + 0.05 * (difficulty - 1)) * (likes > 1 and 0 or 1) * (2 - likes)) + fm.Refuse)
 	return {
 		Pull = math.max(0, pull),
 		SurgeEvery = surgeEvery,
 		SurgeForce = surgeForce,
 		SurgeWarn = 0.9, -- avertissement lisible avant chaque acceleration
 		SurgeLength = 1.2,
-		Need = size.Need * (mut.Need or 1) * (1 + 0.08 * (stars - 1)) * fm.Need,
+		Need = size.Need * (mut.Need or 1) * (1 + 0.08 * (difficulty - 1)) * fm.Need,
 		Bite = bait.Def.InstantBite and 0 or (p.Bite + fm.Bite),
 		ResistTime = fm.ResistTime,
 		ResistSteps = fm.ResistSteps,
@@ -131,15 +132,6 @@ function Rules.grade(zoneRatio, clean)
 		if zoneRatio >= g.MinZone and (not g.Perfect or clean) then return g end
 	end
 	return FC.Grades[#FC.Grades]
-end
-
--- Amelioration eventuelle de la rarete a la capture (chance de canne + appat)
-function Rules.rollUpgrade(rarityId, chance, rng)
-	if (rng or Random.new()):NextNumber() >= chance then return rarityId end
-	for i, r in ipairs(Catalog.Rarities) do
-		if r.Id == rarityId and Catalog.Rarities[i + 1] then return Catalog.Rarities[i + 1].Id end
-	end
-	return rarityId
 end
 
 function Rules.rollMutation(rng)

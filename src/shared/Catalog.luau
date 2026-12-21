@@ -1,18 +1,8 @@
 -- Fish a Human! P2 · catalogue de progression (donnees publiques, chiffres ajustables).
 local Catalog = {}
 
-Catalog.Rarities = {
-	{ Id = "Common", Label = "Commun", Weight = 70, Mult = 1, Stars = 1, Color = Color3.fromRGB(235, 235, 235) },
-	{ Id = "Rare", Label = "Rare", Weight = 22, Mult = 1.3, Stars = 2, Color = Color3.fromRGB(90, 170, 255) },
-	{ Id = "Epic", Label = "Épique", Weight = 7, Mult = 1.7, Stars = 3, Color = Color3.fromRGB(190, 110, 255) },
-	{ Id = "Legendary", Label = "Légendaire", Weight = 1, Mult = 2.5, Stars = 4, Color = Color3.fromRGB(255, 200, 40) },
-}
-Catalog.Mutations = {
-	{ Id = "None", Label = "Aucune", Weight = 90, Mult = 1 },
-	{ Id = "Golden", Label = "Doré", Weight = 6, Mult = 2, Color = Color3.fromRGB(255, 205, 50) },
-	{ Id = "Giant", Label = "Géant", Weight = 3, Mult = 1.5, Scale = 1.5 },
-	{ Id = "Rainbow", Label = "Arc-en-ciel", Weight = 1, Mult = 3, Color = Color3.fromRGB(255, 90, 200) },
-}
+Catalog.Rarities=require(script.Parent.RarityCatalog).List
+Catalog.Mutations = table.clone(require(script.Parent.MutationCatalog).List)
 -- P5 : mutations exclusives des regions (Weight 0 : jamais tirees hors de leur region)
 for _, m in ipairs(require(script.Parent:WaitForChild("Biomes")).Mutations) do table.insert(Catalog.Mutations, m) end
 -- Personnalite : effet sur la peche (F03)

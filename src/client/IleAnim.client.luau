@@ -89,6 +89,9 @@ RunService.Heartbeat:Connect(function(dt)
 	local camPos = cam.CFrame.Position
 	blendSky(camPos.Y > SURFACE + 0.5 and 1 or 0, step)
 	local t = os.clock()
+	local user=game.Players.LocalPlayer
+	if user:GetAttribute("LagoonMotion")==false then return end
+	local detail=math.min(FAR,100+(user:GetAttribute("LagoonQuality") or 2)*85)
 	local rescan = false -- une fois par demi-seconde : humains proches des portes, elements pas encore repliques
 	if t > nextScan then
 		nextScan = t + 0.5
@@ -102,7 +105,7 @@ RunService.Heartbeat:Connect(function(dt)
 			if k and not it.bones[k].Parent then it.ready = false end
 			if not it.ready then resolve(it) end
 		end
-		if it.ready and (it.pos - camPos).Magnitude < FAR then
+		if it.ready and (it.pos - camPos).Magnitude < detail then
 			local b, p = it.bones, it.phase
 			if it.kind == "Palm" then
 				local sway = math.sin(t * 0.7 + p)

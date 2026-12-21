@@ -50,10 +50,10 @@ function A.open(box, dim)
 	sc.Scale = 0.88
 	box.Visible = true
 	A.tween(sc, { Scale = 1 }, 0.22, Enum.EasingStyle.Back)
-	if dim and not dim.Visible then
-		dim.BackgroundTransparency = 1
+	if dim then
+		if not dim.Visible then dim.BackgroundTransparency = 1 end
 		dim.Visible = true
-		A.tween(dim, { BackgroundTransparency = 0.45 }, 0.2)
+		A.tween(dim, { BackgroundTransparency = 0.55 }, 0.2)
 	end
 end
 

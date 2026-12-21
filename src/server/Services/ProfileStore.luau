@@ -9,7 +9,7 @@ local Progression = require(script.Parent:WaitForChild("Progression"))
 local Exploration = require(script.Parent:WaitForChild("Exploration"))
 
 local ProfileStore = {}
-ProfileStore.Version = 4
+ProfileStore.Version = 5
 ProfileStore.LockSeconds = 120
 local STORE_NAME = RunService:IsStudio() and "FAH_Profiles_Test" or "FAH_Profiles_v1" -- donnees de test isolees
 local serverId = game.JobId ~= "" and game.JobId or ("studio-" .. HttpService:GenerateGUID(false))
@@ -34,6 +34,7 @@ ProfileStore.Mode = mode
 function ProfileStore.newProfile()
 	return {
 		Version = ProfileStore.Version,
+		Collection={}, Records={}, Showcase={}, Public=false, Announce=true,
 		Coins = 0,
 		Humans = {}, -- [Id] = fiche
 		Slots = {}, -- [index] = Id (place occupee dans la ville)
@@ -119,6 +120,50 @@ local function migrate(p)
 		p.Explore = Exploration.newExplore()
 		p.Version = 4
 	end
+	if p.Version<5 then
+		local Factory=require(script.Parent.HumanFactory)
+		local Prestige=require(script.Parent.PrestigeService)
+		local ranks=require(game.ReplicatedStorage.FishAHuman.RarityCatalog)
+		local legacy={"Common","Rare","Epic","Legendary"}
+		local function convert(stars)
+			local old=tonumber(stars) or 0
+			return old==0 and 0 or ranks.ById[legacy[math.clamp(old,1,4)]].Stars
+		end
+		p.Collection,p.Records,p.Showcase={},{},{}
+		for id,f in pairs(p.Humans or {}) do
+			f.Id=f.Id or id
+			if not ranks.ById[f.Rarity] then
+				f.Rarity=legacy[math.clamp(tonumber(f.Stars or f.Rarity) or 1,1,4)]
+			end
+			f.Mutation=f.Mutation or "None"
+			Factory.identify(f)
+			Prestige.record(p,f,Factory.multiplier(f))
+			local entry=p.Collection[Prestige.key(f)]
+			if entry and f.CaughtAt and (not entry.Date or entry.Date>f.CaughtAt) then
+				entry.Date=f.CaughtAt
+				entry.SkinId,entry.FirstName=f.SkinId,f.FirstName
+			end
+		end
+		local cfg=require(game.ReplicatedStorage.FishAHuman.Config)
+		for key,old in pairs(p.Dex or {}) do
+			local job,mut=key:match("^([^|]+)|(.+)$")
+			local stars=convert(old)
+			p.Dex[key]=stars
+			if cfg.Jobs[job] and stars>0 then
+				local label=ranks.List[stars].Id
+				local f={Job=job,Mutation=mut,Rarity=label}
+				local k=Prestige.key(f)
+				-- Older saves retained only the best rank per pair, not exact dates or counts.
+				if k and not p.Collection[k] then
+					f.Count=1 f.Legacy=true
+					p.Collection[k]=f
+				end
+			end
+		end
+		if p.Stats then p.Stats.BestStars=convert(p.Stats.BestStars) end
+		for _,stats in pairs(p.DexStats or {}) do stats.BestStars=convert(stats.BestStars) end
+		p.Version=5
+	end
 	for k, v in pairs(fresh) do
 		if p[k] == nil then p[k] = v end
 	end
@@ -127,6 +172,8 @@ local function migrate(p)
 	end
 	return p
 end
+
+ProfileStore.migrate=migrate
 
 local function keyFor(userId)
 	return "u_" .. tostring(userId)

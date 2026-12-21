@@ -9,6 +9,8 @@ local Catalog = require(shared:WaitForChild("Catalog"))
 local FC = require(shared:WaitForChild("FishingCatalog"))
 local services = script.Parent:WaitForChild("Services")
 local HumanFactory = require(services:WaitForChild("HumanFactory"))
+local Prestige=require(services.PrestigeService)
+local Rolls=require(services.RarityService)
 local NpcFactory = require(services:WaitForChild("NpcFactory"))
 local City = require(services:WaitForChild("City"))
 local ProfileStore = require(services:WaitForChild("ProfileStore"))
@@ -40,6 +42,7 @@ local RequestRemote = newRemote("Request") -- actions de ville, boutique et Huma
 local SprintRemote = newRemote("Sprint") -- P5 : sprint de nage (endurance geree par le serveur)
 
 -- Monde (cree a l'execution, la place Studio reste intacte)
+require(services:WaitForChild("LagoonBakery"))()
 local world = Instance.new("Folder")
 world.Name = "FAH_World"
 world.Parent = workspace
@@ -62,7 +65,8 @@ end
 local O = Config.Ocean
 local function sign(part, text, offset, color, size)
 	local g = Instance.new("BillboardGui")
-	g.Size, g.StudsOffset, g.AlwaysOnTop, g.Adornee, g.MaxDistance = size or UDim2.fromOffset(260, 46), offset or Vector3.new(0, 6, 0), true, part, 900
+	g.Size, g.StudsOffset, g.AlwaysOnTop, g.Adornee, g.MaxDistance = size or UDim2.fromOffset(260, 46), offset or Vector3.new(0, 6, 0), false, part, 100
+	g.Enabled = false -- le gestionnaire contextuel local decide de l'affichage
 	local l = Instance.new("TextLabel")
 	l.Name, l.Size, l.BackgroundTransparency, l.TextScaled, l.Text = "Text", UDim2.fromScale(1, 1), 1, true, text
 	l.TextColor3, l.Font, l.TextStrokeTransparency = color or Color3.new(1, 1, 1), Enum.Font.FredokaOne, 0.2
@@ -205,25 +209,18 @@ end
 local plotsFolder = Instance.new("Folder")
 plotsFolder.Name = "Plots"
 plotsFolder.Parent = world
-local plotSigns = {}
+
 for i, c in ipairs(Config.Plots) do
-	local R = Config.TerrariumRadius
 	Terrarium.build(plotsFolder, i, c)
 	Terrarium.terrain(terrain, c)
-	local top = block("PlotSign" .. i, Vector3.new(1, 1, 1), c + Vector3.new(0, R + 12, 0), Color3.new(1, 1, 1), 1, false, plotsFolder)
-	plotSigns[i] = sign(top, ("Parcelle %d · libre"):format(i), Vector3.new(0, 0, 0), Color3.fromRGB(200, 230, 255))
 	task.wait()
 end
 -- Ambiance sous-marine (eclairage, terrariums habilles, allees, recifs) : decor seul, sans effet sur le jeu
 task.spawn(function()
-	local glasses = {}
-	for i in ipairs(Config.Plots) do glasses[i] = plotsFolder:FindFirstChild("Terrarium" .. i, true) end
-	local ok, err = pcall(Ambiance.build, world, Config.Plots, Config.TerrariumRadius, glasses, O, Biomes.Regions)
+	local ok, err = pcall(Ambiance.build, world, Config.Plots, Config.TerrariumRadius, O, Biomes.Regions)
 	if not ok then warn("[FAH] Ambiance : " .. tostring(err)) end
 end)
-local function setPlotSign(i, text)
-	if plotSigns[i] then plotSigns[i].Text = text end
-end
+
 local function spawnPoint(s)
 	if s and s.plotPos then return s.plotPos + Vector3.new(0, 40, Config.TerrariumRadius + 18) end
 	local sp = Biomes.Regions.Start.Spots[2]
@@ -288,7 +285,7 @@ local function forgetNpc(npc)
 	if i then table.remove(npcs, i) end
 end
 local function makeNpc(species, traits, regionId, pos)
-	traits = traits or HumanFactory.rollTraits(species, regionId)
+	traits = traits or HumanFactory.rollTraits(species, regionId,true)
 	regionId = regionId or traits.Region or "Start"
 	traits.Region = regionId
 	local npc = NpcFactory.build(traits)
@@ -361,7 +358,7 @@ local function snapshot(s)
 	local humans = {}
 	for id, f in pairs(p.Humans) do
 		table.insert(humans, {
-			Id = id, Job = f.Job, Title = HumanFactory.title(f), Rarity = f.Rarity, Mutation = f.Mutation,
+			Id = id, Favorite=f.Favorite,Locked=f.Locked,Exposed=table.find(p.Showcase,id)~=nil, SkinId=f.SkinId, FirstName=f.FirstName, Job = f.Job, Title = HumanFactory.title(f), Rarity = f.Rarity, Mutation = f.Mutation,
 			Personality = f.Personality, Aptitude = f.Aptitude, Size = f.Size, Mult = HumanFactory.multiplier(f),
 			Slot = index[id], CaughtAt = f.CaughtAt, Spec = f.Spec, Secret = f.Secret, Region = f.Region or "Start",
 		})
@@ -387,7 +384,7 @@ local function snapshot(s)
 		table.insert(cons, { Id = id, Count = p.Consumables[id] or 0, Locked = p.Fisher.Level < FC.Consumables[id].Level })
 	end
 	return {
-		phase = "profile", coins = math.floor(p.Coins), rate = City.ratePerSecond(p) * 60, installed = installed, reserve = reserve,
+		phase = "profile", prestige=Prestige.stats(p), display=Prestige.display(p), preferences = p.Preferences or {}, coins = math.floor(p.Coins), rate = City.ratePerSecond(p) * 60, installed = installed, reserve = reserve,
 		slots = City.slotCount(p), districts = p.Districts, districtPrice = districtPrice,
 		nextDistrict = Catalog.Districts[p.Districts + 1] and Catalog.Districts[p.Districts + 1].Label or nil,
 		rod = FC.Rods[p.EquippedRod].Label, rods = rods, consumables = cons, special = s.special,
@@ -415,7 +412,6 @@ local function claimPlot(s)
 	for i, pos in ipairs(Config.Plots) do
 		if not claimedPlots[i] then
 			claimedPlots[i] = true
-			setPlotSign(i, "Ville de " .. (s.ownerName or "?"))
 			s.plotIndex, s.plotPos = i, pos
 			local f = Instance.new("Folder")
 			f.Name = "City_" .. i
@@ -471,6 +467,7 @@ local function release(player, s, a, text)
 	if a.done then return end
 	a.done = true
 	a.npc.reservedBy = nil
+	a.npc.model:SetAttribute("Action",nil)
 	if a.npc.model.Parent then a.npc.humanoid.WalkSpeed = a.npc.walkSpeed or 8 end
 	cleanAttempt(a)
 	if s.attempt == a then s.attempt = nil end
@@ -485,6 +482,11 @@ end
 local function flyToCity(player, s, npc, id, slotIndex)
 	local target = City.slotWorld(s.plotPos, s.profile, slotIndex)
 	local bubble = block("Bubble", Vector3.new(7, 7, 7), npc.root.Position, Color3.fromRGB(200, 240, 255), 0.5, false, world, Enum.PartType.Ball)
+	local rank=Catalog.find(Catalog.Rarities,npc.traits.Rarity)
+	bubble.Color=rank.Accent
+	bubble.Transparency=.65
+	npc.model:SetAttribute("Action","caught")
+	bubble:SetAttribute("Flight",rank.Stars)
 	s.inFlight[npc] = bubble
 	for _, d in ipairs(npc.model:GetDescendants()) do
 		if d:IsA("BasePart") then d.Anchored = true end
@@ -504,7 +506,7 @@ local function flyToCity(player, s, npc, id, slotIndex)
 			local p = from:Lerp(to, i / n) + Vector3.new(0, math.sin(i / n * math.pi) * arc, 0)
 			npc.model:PivotTo(CFrame.new(p))
 			bubble.Position = p
-			task.wait(0.05)
+			task.wait(rank.Duration/52)
 		end
 	end
 	bubble:Destroy()
@@ -553,22 +555,24 @@ local function capture(player, s, a, result)
 	local reward = (Biomes.Regions[regionId] or Biomes.Regions.Start).Reward
 	local g = result.grade
 	p.Captures += 1
-	-- Chance de la canne + bonus de l'appat : peut ameliorer la rarete d'un cran ; ver arc-en-ciel : mutation
+	-- Chance de la canne + bonus de l'appat : attirance calculée au lancer ; ver arc-en-ciel : mutation
 	local traits = table.clone(npc.traits)
 	local extras = {}
 	local baitP = a.baitProfile
-	local before = traits.Rarity
-	traits.Rarity = Rules.rollUpgrade(traits.Rarity, Rules.rodEffects(p.EquippedRod).UpgradeChance + (baitP and baitP.RarityBonus or 0) + Civilization.luck(p))
-	if traits.Rarity ~= before then table.insert(extras, "Coup de chance : rareté améliorée d'une étoile !") end
 	if baitP and baitP.Def.MutationChance and traits.Mutation == "None" and math.random() < baitP.Def.MutationChance then
 		traits.Mutation = Rules.rollMutation()
 		table.insert(extras, "Le ver arc-en-ciel a provoqué une mutation !")
 	end
+	npc.traits=traits
+	npc.model:SetAttribute("Look",HttpService:JSONEncode(traits))
 	local fiche = HumanFactory.makeFiche(traits)
 	local mult = HumanFactory.multiplier(fiche)
 	local stars = Catalog.find(Catalog.Rarities, fiche.Rarity).Stars
 	local key = HumanFactory.dexKey(fiche)
-	local isNew = p.Dex[key] == nil
+	local discovered=Prestige.record(p,fiche,mult)
+	local isNew = discovered or p.Dex[key] == nil
+	Prestige.announce(sessions,player,fiche,MsgRemote)
+	if stars>=6 then fiche.Locked=true end
 	p.Dex[key] = math.max(p.Dex[key] or 0, stars)
 	if isNew then addCoins(s, E.DexBonus) end
 	local coins = math.max(1, math.floor(E.CaptureCoins * mult * g.Mult * reward.Coins))
@@ -583,15 +587,18 @@ local function capture(player, s, a, result)
 		isNew and (" · Nouveau profil HumanDex +" .. E.DexBonus) or "")
 	local count = 0
 	for _ in pairs(p.Humans) do count += 1 end
+	local captureDestination, captureBonus = "Réserve", 0
 	if count >= E.MaxHumans then
 		local bonus = math.floor(E.CaptureCoins * mult * 3)
 		addCoins(s, bonus)
+		captureDestination, captureBonus = "Échangé • réserve pleine", bonus
 		npc.model:Destroy()
 		table.insert(lines, head .. (" · ville et réserve pleines : échangé contre %d coquillages."):format(bonus))
 	else
 		p.Humans[fiche.Id] = fiche
 		local slot = s.plotPos and City.freeSlot(p)
 		if slot then
+			captureDestination = "Direction ta ville"
 			p.Slots[tostring(slot)] = fiche.Id -- reservee avant l'animation : pas de double attribution
 			table.insert(lines, head .. " · direction ta ville !")
 			task.spawn(flyToCity, player, s, npc, fiche.Id, slot)
@@ -600,6 +607,15 @@ local function capture(player, s, a, result)
 			table.insert(lines, head .. (s.plotPos and " · Ville pleine : garde en réserve." or " · Pas de ville libre : garde en réserve."))
 		end
 	end
+	local rarity = Catalog.find(Catalog.Rarities, fiche.Rarity)
+	local mutation = Catalog.find(Catalog.Mutations, fiche.Mutation)
+	StateRemote:FireClient(player, {
+		phase = "captureCard", fiche=fiche, mult=mult, production=E.BasePerMinute*Civilization.efficiency(p,fiche),
+		aptitude=Catalog.find(Catalog.Aptitudes,fiche.Aptitude).Label, jobId = fiche.Job, job = Config.Jobs[fiche.Job].Label,
+		rarity = rarity.Label, rarityColor = rarity.Color,
+		mutation = mutation and mutation.Label or "Normale", grade = g.Label, isNew = isNew,
+		coins = coins + (isNew and E.DexBonus or 0) + captureBonus, xp = xp, destination = captureDestination,
+	})
 	for _, t in ipairs(extras) do table.insert(lines, t) end
 	for _, t in ipairs(missionLines) do table.insert(lines, t) end
 	for _, t in ipairs(levelLines) do table.insert(lines, t) end
@@ -642,6 +658,7 @@ local function runAttempt(player, s, a)
 	-- Examen : les curieux mordent aussitot, les mefiants hesitent et peuvent refuser
 	if diff.Bite > 0 then
 		a.phase = "examine"
+		npc.model:SetAttribute("Action","examine")
 		StateRemote:FireClient(player, { phase = "examine", time = diff.Bite })
 		msg(player, HumanFactory.title(npc.traits) .. " examine l'appât...")
 		local t = os.clock()
@@ -664,6 +681,8 @@ local function runAttempt(player, s, a)
 		sendProfile(player)
 	end
 	a.phase = "hooked"
+	if a.root then npc.model:SetAttribute("Target",a.root.Position) end
+	npc.model:SetAttribute("Action","fight")
 	msg(player, "Il a mordu ! Maintiens TIRER, reste dans la zone verte. Au signal ATTENTION, relâche : il va accélérer.")
 	local assisted = s.profile.Captures == 0
 	local rod = diff.Rod
@@ -703,6 +722,8 @@ local function runAttempt(player, s, a)
 		local warning = now >= nextSurge - diff.SurgeWarn and now < nextSurge
 		if now >= nextSurge + diff.SurgeLength then nextSurge = now + diff.SurgeEvery * rng:NextNumber(0.6, 1.4) end
 		local pull = math.min(Rules.MaxPull, diff.Pull * (stage == "resist" and 1.8 or stage == "tired" and 0.3 or 1)) * (assisted and 0.5 or 1)
+		local motion=surging and "surge" or "fight"
+		if motion~=a.motion then a.motion=motion npc.model:SetAttribute("Action",motion) end
 		local surge = surging and math.max(0, math.min(diff.SurgeForce, Rules.MaxPullSurge - pull)) or 0
 		tension += ((s.holding and Rules.Reel or -Rules.Relax) + pull + surge) * dt
 		tension = math.clamp(tension, 0, 1)
@@ -791,7 +812,7 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	local cur = s.attempt
 	if cur then
 		-- deplacement de l'appat pendant l'approche, dans la bande habitee de la meme region
-		if cur.phase == "approach" then cur.bait.Position = Biomes.clampToWalk(cur.region, pos) + Vector3.new(0, 0.8, 0) else msg(player, "Ligne en cours : concentre-toi sur la tension.") end
+		if cur.phase == "approach" then cur.bait.Position = Biomes.clampToWalk(cur.region, pos) + Vector3.new(0, 0.8, 0) cur.npc.model:SetAttribute("Target",cur.bait.Position) else msg(player, "Ligne en cours : concentre-toi sur la tension.") end
 		return
 	end
 	-- P5 : il faut etre a la surface, a un point de peche (bouee), dans une region ou la peche est ouverte
@@ -815,11 +836,15 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 	end
 	local baitP = Rules.baitProfile(s.bait, special, Progression.unlockedJobs(unlockedFn(s)))
 	local bonus = City.noticeBonus(p) + Civilization.noticeBonus(p)
+	-- Chance affects attraction among already rolled humans, never their displayed rarity.
+	local luck=Rules.rodEffects(p.EquippedRod).UpgradeChance+ (baitP.RarityBonus or 0)+Civilization.luck(p)
 	local best, bestD, nearOther
 	for _, npc in ipairs(npcs) do
 		if npc.alive and not npc.reservedBy and npc.region == regionId and (not npc.owner or npc.owner == player) then
 			local d = ((npc.root.Position - target) * Vector3.new(1, 0, 1)).Magnitude
 			local range = Rules.noticeRange(npc.traits, baitP, bonus)
+			local weight=Rolls.boost(Catalog.find(Catalog.Rarities,npc.traits.Rarity).Stars,luck)
+			d/=weight
 			if range > 0 and d <= range then
 				if not bestD or d < bestD then best, bestD = npc, d end
 			elseif d <= Config.NoticeRange then
@@ -833,9 +858,17 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 		return msg(player, "Personne n'est attiré par cet appât ici." .. hint)
 	end
 	best.reservedBy = player
+	best.model:SetAttribute("Action","notice")
+	best.model:SetAttribute("Target",target)
+	local speeds={Curious=1.14,Wary=.89,Strong=1.04,Calm=.96}
+	best.humanoid.WalkSpeed=best.walkSpeed*(speeds[best.traits.Personality] or 1)
 	local color = special and Color3.fromRGB(255, 230, 90) or Config.Baits[s.bait].Color
 	local bait = block("Bait", Vector3.new(1.6, 1.6, 1.6), target, color, 0, false, world, Enum.PartType.Ball)
 	bait:SetAttribute("Owner", player.UserId)
+	local contact=Instance.new("ObjectValue")
+	contact.Name="AnglerTarget"
+	contact.Value=best.model
+	contact.Parent=bait
 	local a = { id = HttpService:GenerateGUID(false), npc = best, bait = bait, phase = "approach", done = false }
 	a.baitProfile, a.special, a.baitId = baitP, special, special or s.bait
 	a.region = regionId
@@ -864,7 +897,7 @@ CastRemote.OnServerEvent:Connect(function(player, pos)
 		root.Anchored = true
 		a.root = root
 	end
-	StateRemote:FireClient(player, { phase = "approach" })
+	StateRemote:FireClient(player, { phase = "approach", targetRoot=best.root })
 	local pers = Catalog.find(Catalog.Personalities, best.traits.Personality)
 	msg(player, ("Appât lancé vers %s (%s : %s) · difficulté %s. Tu peux le déplacer en touchant ailleurs."):format(
 		HumanFactory.title(best.traits), pers.Label, pers.Hint, difficultyLabel(a.diff)))
@@ -892,11 +925,49 @@ function handlers.remove(player, s, id)
 	msg(player, HumanFactory.title(p.Humans[id]) .. " retourne en réserve.")
 	refresh(player)
 end
+function handlers.collect(player,s,arg)
+	if type(arg)~="table" then return end
+	local p=s.profile
+	local id=arg.id
+	local f=type(id)=="string" and p.Humans[id]
+	if arg.mode=="public" then
+		p.Public=not p.Public
+		if not p.Public then
+			for other in pairs(sessions) do StateRemote:FireClient(other,{phase="private",uid=player.UserId}) end
+		end
+	elseif arg.mode=="announce" then p.Announce=not p.Announce
+	elseif not f then return
+	elseif arg.mode=="lock" then f.Locked=not f.Locked
+	elseif arg.mode=="favorite" then
+		f.Favorite=not f.Favorite
+		local i=table.find(p.Showcase,id)
+		if not f.Favorite and i then table.remove(p.Showcase,i) end
+	elseif arg.mode=="display" then
+		local i=table.find(p.Showcase,id)
+		if i then table.remove(p.Showcase,i)
+		elseif #p.Showcase>=3 then return msg(player,"Vitrine pleine • retire d’abord un favori")
+		else f.Favorite=true table.insert(p.Showcase,id) end
+	else return end
+	refresh(player)
+end
+function handlers.album(player,s,uid)
+	local target=player
+	if uid~=nil then
+		if type(uid)~="number" or uid~=uid or math.abs(uid)>1e13 then return end
+		target=Players:GetPlayerByUserId(uid)
+	end
+	local other=target and sessions[target]
+	local p=other and other.profile
+	if not p or (target~=player and not p.Public) then return msg(player,"Collection privée ou indisponible.") end
+	StateRemote:FireClient(player,{phase="album",uid=target.UserId,name=target.DisplayName,entries=p.Collection,
+		stats=Prestige.stats(p),board=Prestige.ranking(sessions,player)})
+end
 function handlers.release(player, s, id)
 	local p = s.profile
 	if type(id) ~= "string" or not p.Humans[id] then return end
 	if City.installedIndex(p)[id] then return msg(player, "Retire-le d'abord de la ville.") end
 	local f = p.Humans[id]
+	if f.Locked or f.Favorite then return msg(player,"Protégé : retire le favori et le verrou avant de relâcher.") end
 	local coins = math.max(1, math.floor(E.ReleaseCoins * HumanFactory.multiplier(f)))
 	p.Humans[id] = nil
 	addCoins(s, coins)
@@ -991,6 +1062,7 @@ function handlers.travel(player, s, where)
 	if not root or root.Anchored then return end
 	if where == "city" then
 		if not s.plotPos then return msg(player, "Pas de parcelle libre sur ce serveur.") end
+		task.spawn(function() pcall(function() player:RequestStreamAroundAsync(s.plotPos,3) end) end)
 		char:PivotTo(CFrame.lookAt(spawnPoint(s), s.plotPos + Vector3.new(0, 4, 0)))
 		StateRemote:FireClient(player, { phase = "face", target = s.plotPos + Vector3.new(0, 4, 0) })
 		return msg(player, "Ta ville est dans le terrarium devant toi. Bouton OBSERVER pour la voir de près.")
@@ -1003,6 +1075,7 @@ function handlers.travel(player, s, where)
 	local sp = region.Spots[2]
 	local spot = Vector3.new(sp.X + (player.UserId % 5 - 2) * 4, O.Surface - 1, sp.Z)
 	local look = Biomes.walkCenter(where)
+	task.spawn(function() pcall(function() player:RequestStreamAroundAsync(spot,3) end) end)
 	char:PivotTo(CFrame.lookAt(spot, Vector3.new(look.X, spot.Y, look.Z)))
 	StateRemote:FireClient(player, { phase = "face", target = look })
 	msg(player, region.Label .. " : choisis un appât puis touche un humain sur la plage.")
@@ -1064,6 +1137,24 @@ function handlers.civRepair(player, s)
 	civSettle(s)
 	civDone(player, s, Civilization.repair(s.profile, os.time()))
 end
+-- Whitelisted settings, separate from the gameplay action limiter.
+local prefRemote=newRemote("Preferences")
+prefRemote.OnServerEvent:Connect(function(player,prefs)
+	local s=sessions[player]
+	if not s or s.gone or not s.profile or type(prefs)~="table" then return end
+	local now=os.clock()
+	if now-(s.lastPref or -1)<.12 then return end
+	s.lastPref=now
+	local clean={}
+	for _,k in ipairs({"reduced","particles","motion","bubbles","shadows","lights","camera","markers"}) do
+		if type(prefs[k])=="boolean" then clean[k]=prefs[k] end
+	end
+	for _,k in ipairs({"quality","fx","sound","music"}) do
+		local x=prefs[k]
+		if type(x)=="number" and x==x then clean[k]=(k=="quality" or k=="fx") and math.clamp(math.round(x),1,k=="fx" and 4 or 5) or math.clamp(x,0,1) end
+	end
+	s.profile.Preferences=clean
+end)
 RequestRemote.OnServerEvent:Connect(function(player, kind, arg)
 	local s = sessions[player]
 	if not s or not s.profile or s.gone or type(kind) ~= "string" or not handlers[kind] then return end
@@ -1126,6 +1217,7 @@ local function startSession(player)
 		task.delay(3, msg, player, "Sauvegarde indisponible (" .. tostring(status) .. ") : ta progression de cette partie ne sera pas enregistrée.")
 	end
 	s.profile = profile
+	for _,f in pairs(profile.Humans) do HumanFactory.identify(f) end
 	Civilization.ensure(profile)
 	Exploration.ensure(profile)
 	s.stamina = Biomes.swimStats(profile.Explore.Swim).Stamina
@@ -1181,7 +1273,6 @@ local function endSession(player, keepPlot)
 	if not keepPlot then
 		if s.plotIndex then
 			claimedPlots[s.plotIndex] = nil
-			setPlotSign(s.plotIndex, ("Parcelle %d · libre"):format(s.plotIndex))
 		end
 		if s.cityFolder then s.cityFolder:Destroy() end
 	end
@@ -1211,7 +1302,7 @@ task.spawn(function()
 					Civilization.settle(s.profile, now, true)
 					local ev = Civilization.maybeEvent(s.profile, now)
 					if ev and player.Parent then msg(player, ev) end
-					if player.Parent then sendProfile(player) end
+					if player.Parent then StateRemote:FireClient(player, {phase="settle", civ=Civilization.summary(s.profile)}) end
 				end
 			end
 		end
@@ -1220,7 +1311,10 @@ task.spawn(function()
 				local rate = City.ratePerSecond(s.profile)
 				addCoins(s, rate * E.TickSeconds)
 				s.profile.PlaySeconds += E.TickSeconds
-				if player.Parent then StateRemote:FireClient(player, { phase = "coins", coins = math.floor(s.profile.Coins), rate = rate * 60 }) end
+				local balance = math.floor(s.profile.Coins)
+				if player.Parent and (s.lastCoins ~= balance or s.lastRate ~= rate) then
+					s.lastCoins, s.lastRate = balance, rate
+					StateRemote:FireClient(player, { phase = "coins", coins = math.floor(s.profile.Coins), rate = rate * 60 }) end
 			end
 		end
 		if sinceSave >= E.AutosaveSeconds then
@@ -1330,7 +1424,10 @@ if RunService:IsStudio() then
 			return math.floor(s.profile.Coins)
 		elseif cmd == "catch" then -- prise directe (sans peche) : a1 = metier, a2 = mutation facultative
 			local traits = HumanFactory.rollTraits(a1 or "Farmer")
-			if a2 then traits.Mutation = a2 end
+			if type(a2)=="table" then
+				assert(Catalog.find(Catalog.Rarities,a2.Rarity) and Catalog.find(Catalog.Mutations,a2.Mutation))
+				traits.Rarity,traits.Mutation=a2.Rarity,a2.Mutation
+			elseif a2 then traits.Mutation=a2 end
 			local npc = NpcFactory.build(traits)
 			npc.model.Parent = world
 			npc.model:PivotTo(CFrame.new(randomBeachPoint() + Vector3.new(0, 4, 0)))
@@ -1390,7 +1487,7 @@ if RunService:IsStudio() then
 			return HttpService:JSONEncode(Civilization.summary(s.profile))
 		elseif cmd == "age" then -- saute les conditions (tests)
 			s.profile.Civ.Age = tonumber(a1) or 1
-			sendProfile(player)
+			refresh(player)
 			return s.profile.Civ.Age
 		elseif cmd == "work" then -- ajoute a1 secondes de travail a chaque habitant installe
 			for id in pairs(City.installedIndex(s.profile)) do

@@ -9,7 +9,9 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local observing, dragging = false, false
 local yaw, pitch, dist = 0, 30, 46 -- la camera reste dans la bulle d'air du terrarium (rayon 86)
-local MIN_D, MAX_D = 15, 70
+local MIN_D, MAX_D = 6, 79
+local focus,goal=Vector3.zero,Vector3.zero
+function Cam.focus(p) goal=p or Vector3.zero end
 local intro, introT -- P5.3 : CFrame de depart d'un fondu d'entree (sas), progression 0..1
 local centerOf -- fonction -> Vector3 (position de la parcelle)
 local onChanged
@@ -22,6 +24,7 @@ function Cam.setYaw(deg) yaw = deg end
 function Cam.stop()
 	if not observing then return end
 	observing = false
+	player:SetAttribute("CityFocus",nil)
 	player:SetAttribute("FAHObserve", false)
 	RunService:UnbindFromRenderStep("FAHObserve")
 	camera.CameraType = Enum.CameraType.Custom
@@ -31,6 +34,11 @@ end
 function Cam.start(getCenter, changed, fromCFrame)
 	local p = getCenter()
 	if not p or observing then return end
+	player:SetAttribute("CityFocus",p)
+	task.spawn(function() pcall(function() player:RequestStreamAroundAsync(p,4) end) end)
+	focus,goal=Vector3.zero,Vector3.zero
+	dist,pitch=51,32
+	if player:GetAttribute("LagoonCamera")==false then fromCFrame=nil end
 	intro, introT = fromCFrame, fromCFrame and 0 or 1
 	centerOf, onChanged = getCenter, changed
 	observing = true
@@ -49,9 +57,13 @@ function Cam.start(getCenter, changed, fromCFrame)
 		end
 		local c = centerOf()
 		if not c then return end
-		local center = c + Vector3.new(0, 6, 0)
+		focus=focus:Lerp(goal,player:GetAttribute("LagoonCamera")==false and 1 or 1-math.exp(-7*dt))
+		local center=c+focus+Vector3.new(0,5,0)
+		camera.Focus=CFrame.new(center)
 		local offset = CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(-math.rad(pitch), 0, 0) * Vector3.new(0, 0, dist)
-		local target = CFrame.lookAt(center + offset, center)
+		local delta=center+offset-c
+		if delta.Magnitude>81 then delta=delta.Unit*81 end
+		local target=CFrame.lookAt(c+delta,center)
 		if intro and introT < 1 then -- fondu depuis la camera du sas
 			introT = math.min(1, introT + dt / 1.3)
 			local a = introT * introT * (3 - 2 * introT)

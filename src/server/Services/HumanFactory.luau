@@ -6,9 +6,18 @@ local Catalog = require(shared:WaitForChild("Catalog"))
 local Config = require(shared:WaitForChild("Config"))
 local Biomes = require(shared:WaitForChild("Biomes"))
 
+local Rolls=require(script.Parent.RarityService)
 local HumanFactory = {}
 local rng = Random.new()
 
+local names={"Alix","Noé","Lina","Milo","Sacha","Sam","Lou","Camille","Charlie","Eden","Tao","Yuki","Robin","Max","Ariel","Jo"}
+function HumanFactory.identify(f)
+	local seed=13
+	for i=1,#(f.Id or "") do seed=(seed*31+string.byte(f.Id,i))%104729 end
+	f.SkinId=f.SkinId or seed%108+1
+	f.FirstName=f.FirstName or names[seed%#names+1]
+	return f
+end
 local function weighted(list)
 	local total = 0
 	for _, e in ipairs(list) do total += e.Weight end
@@ -22,7 +31,7 @@ end
 
 -- Traits visibles avant le lancer (silhouette, etoiles, mutation).
 -- species : metier de base, specialisation ou secret (P5) ; regionId : poids de rarete et mutation exclusive.
-function HumanFactory.rollTraits(species, regionId)
+function HumanFactory.rollTraits(species, regionId, population)
 	regionId = regionId or Biomes.regionOfSpecies(species)
 	local region = Biomes.Regions[regionId] or Biomes.Regions.Start
 	local job, spec, secret = species, nil, nil
@@ -31,25 +40,26 @@ function HumanFactory.rollTraits(species, regionId)
 	elseif Biomes.Secrets[species] then
 		job, secret = Biomes.Secrets[species].Job, species
 	end
-	local rarities = {}
-	for i, r in ipairs(Catalog.Rarities) do table.insert(rarities, { Id = r.Id, Weight = region.Rarity[i] or r.Weight }) end
+	local dice=population and Rolls.random(regionId,species) or rng
+	local bias=regionId=="Start" and 0 or math.max(0,70-region.Rarity[1])*.007
 	local mutations = {}
 	for _, m in ipairs(Catalog.Mutations) do
 		if not m.Region then
 			table.insert(mutations, m)
 		elseif m.Region == regionId then
-			table.insert(mutations, { Id = m.Id, Weight = region.MutationWeight or 5 })
+			table.insert(mutations, { Id = m.Id, Weight = 1000*(region.MutationWeight or 5) })
 		end
 	end
 	local t = {
+		SkinId=rng:NextInteger(1,108), FirstName=names[rng:NextInteger(1,#names)],
 		Job = job, Spec = spec, Secret = secret, Region = regionId,
-		Rarity = weighted(rarities).Id,
-		Mutation = weighted(mutations).Id,
+		Rarity = Rolls.draw(Catalog.Rarities,dice,bias),
+		Mutation = Rolls.draw(mutations,dice),
 		Personality = weighted(Catalog.Personalities).Id,
 		Aptitude = weighted(Catalog.Aptitudes).Id,
 		Size = Catalog.Sizes[rng:NextInteger(1, #Catalog.Sizes)],
 	}
-	if secret then t.Rarity, t.Mutation, t.Personality, t.Size = "Legendary", "None", "Strong", "Grand" end
+	if secret then t.Personality,t.Size="Strong","Grand" if Catalog.find(Catalog.Rarities,t.Rarity).Stars<5 then t.Rarity="Legendary" end end
 	return t
 end
 
@@ -57,7 +67,7 @@ end
 function HumanFactory.makeFiche(traits)
 	return {
 		Id = HttpService:GenerateGUID(false),
-		Job = traits.Job,
+		Job = traits.Job, SkinId=traits.SkinId, FirstName=traits.FirstName,
 		Rarity = traits.Rarity,
 		Mutation = traits.Mutation,
 		Personality = traits.Personality,
@@ -71,12 +81,7 @@ function HumanFactory.makeFiche(traits)
 	}
 end
 
-function HumanFactory.multiplier(f)
-	local r = Catalog.find(Catalog.Rarities, f.Rarity)
-	local m = Catalog.find(Catalog.Mutations, f.Mutation)
-	local a = Catalog.find(Catalog.Aptitudes, f.Aptitude)
-	return (r and r.Mult or 1) * (m and m.Mult or 1) * (a and a.Mult or 1)
-end
+HumanFactory.multiplier=require(script.Parent.Production).traits
 
 function HumanFactory.title(f)
 	local r = Catalog.find(Catalog.Rarities, f.Rarity)

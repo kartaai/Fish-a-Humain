@@ -7,6 +7,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local shared = ReplicatedStorage:WaitForChild("FishAHuman")
+local Config = require(shared:WaitForChild("Config"))
+local Biomes = require(shared:WaitForChild("Biomes"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
 local StateRemote, MsgRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Msg")
 local player = Players.LocalPlayer
@@ -41,13 +44,14 @@ local function prepare(model)
 	end
 	local weld = model:FindFirstChild("FishWeld", true)
 	local k, mouth = model:GetAttribute("BodyToRoot"), model:GetAttribute("MouthInBody")
-	return { bones = b, axes = axes, phase = math.random() * 10, nextBlink = os.clock() + math.random(20, 50) / 10, blinkUntil = 0,
-		weld = (weld and weld:IsA("Weld") and typeof(k) == "CFrame") and weld or nil, k = k, mouth = mouth, dir = nil, roll = 0 }
+	return { bones = b, axes = axes, phase = math.random() * math.pi * 2, nextBlink = os.clock() + math.random(20, 50) / 10, blinkUntil = 0,
+		weld = (weld and weld:IsA("Weld") and typeof(k) == "CFrame") and weld or nil, k = k, mouth = mouth,
+		dir = nil, roll = 0, turn = 0, swim = 0, sprint = 0 }
 end
 
 -- Cap du poisson : a plat, tourne vers sa vitesse (tangage limite a 35 degres), roulis doux dans les virages.
 -- Le HumanoidRootPart, lui, est couche et tourne par l'etat Swimming de Roblox : on ne le suit plus en rotation.
-local MAX_PITCH = math.rad(35)
+local MAX_PITCH = math.rad(42)
 local function steer(rig, root, dt)
 	local v = root.AssemblyLinearVelocity
 	local flat = Vector3.new(v.X, 0, v.Z)
@@ -57,20 +61,22 @@ local function steer(rig, root, dt)
 		rig.dir = f.Magnitude > 0.01 and f.Unit or Vector3.new(1, 0, 0)
 	end
 	local target
-	if not root.Anchored and v.Magnitude > 2 and flat.Magnitude > 0.5 then
+	if not root.Anchored and v.Magnitude > 2 then
 		local pitch = math.clamp(math.atan2(v.Y, flat.Magnitude), -MAX_PITCH, MAX_PITCH)
-		target = flat.Unit * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
+		local heading = flat.Magnitude > 0.5 and flat.Unit or Vector3.new(rig.dir.X, 0, rig.dir.Z).Unit
+		target = heading * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 	else
 		local f = Vector3.new(rig.dir.X, 0, rig.dir.Z) -- a l'arret : on garde le cap et on se remet a plat
 		target = f.Magnitude > 0.01 and f.Unit or Vector3.new(1, 0, 0)
 	end
 	local old = rig.dir
-	local a = math.min(1, dt * 5)
+	local a = 1 - math.exp(-dt * (5 + rig.sprint * 2))
 	local d = CFrame.lookAt(Vector3.zero, old):Lerp(CFrame.lookAt(Vector3.zero, target), a).LookVector
 	rig.dir = d
 	-- roulis : vitesse de virage (signe du produit vectoriel), amorti
 	local turn = old:Cross(d).Y / math.max(dt, 1 / 240)
-	rig.roll += (math.clamp(-turn * 0.25, -0.5, 0.5) - rig.roll) * math.min(1, dt * 4)
+	rig.turn += (math.clamp(turn, -3, 3) - rig.turn) * (1 - math.exp(-dt * 6))
+	rig.roll += (math.clamp(-rig.turn * 0.19, -0.45, 0.45) - rig.roll) * (1 - math.exp(-dt * 5))
 	return CFrame.lookAt(root.Position, root.Position + d) * CFrame.Angles(0, 0, rig.roll)
 end
 
@@ -101,7 +107,72 @@ end
 -- P5.4 · canne tenue dans la nageoire pectorale droite : articulations RodRoot / RodMid / RodTip / RodCrank
 -- (meme squelette que dans Blender). Cachee sous l'eau ; elle sort (fondu + depliage) quand le poisson est en
 -- surface, pret a pecher, ou pendant une peche. Lancer, tension et remontee bougent la nageoire et la canne ensemble.
-local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Config"))
+-- Effets d'eau locaux : petites bulles en volume, sans texture de fumee, et sillage court en surface.
+local random = Random.new()
+local BUBBLE_COUNT = 14
+local function createAquaticEffects(model, rig)
+	local body = rig.bones.Root.Parent
+	if not body:IsA("BasePart") then return nil end
+	-- L'avatar invisible peut conserver les VFX de son torse (fumee et lueur).
+	local character = model.Parent
+	local function hideAvatarEffect(effect)
+		if effect:IsDescendantOf(model) or not effect:FindFirstAncestor("VFX_Att") then return end
+		if effect:IsA("ParticleEmitter") or effect:IsA("Trail") then
+			effect.Enabled = false
+			effect:Clear()
+		elseif effect:IsA("Smoke") then
+			effect.Enabled = false
+		end
+	end
+	for _, effect in ipairs(character:GetDescendants()) do hideAvatarEffect(effect) end
+	local avatarEffectsConnection = character.DescendantAdded:Connect(hideAvatarEffect)
+	for _, effect in ipairs(model:GetDescendants()) do
+		if effect:IsA("Smoke") or effect:IsA("ParticleEmitter") or effect:IsA("Trail") then
+			effect.Enabled = false
+			if effect:IsA("ParticleEmitter") or effect:IsA("Trail") then effect:Clear() end
+		end
+	end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "FishWaterFX"
+	folder.Parent = workspace
+	local effect = { folder = folder, bubbles = {}, budget = 0, cursor = 0 }
+	for i = 1, BUBBLE_COUNT do
+		local bubble = Instance.new("Part")
+		bubble.Name = "AirBubble"
+		bubble.Shape = Enum.PartType.Ball
+		bubble.Material = Enum.Material.SmoothPlastic
+		bubble.Color = Color3.fromRGB(191, 234, 249)
+		bubble.Reflectance = 0.12
+		bubble.Anchored, bubble.CanCollide, bubble.CanQuery, bubble.CanTouch, bubble.CastShadow = true, false, false, false, false
+		bubble.Transparency = 1
+		bubble.Parent = folder
+		effect.bubbles[i] = { part = bubble, age = 1, life = 0 }
+	end
+
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Name, a1.Name = "WakeLeft", "WakeRight"
+	a0.Parent, a1.Parent = body, body
+	local wake = Instance.new("Trail")
+	wake.Name = "SurfaceWake"
+	wake.Attachment0, wake.Attachment1 = a0, a1
+	wake.Color = ColorSequence.new(Color3.fromRGB(203, 242, 255), Color3.fromRGB(148, 212, 236))
+	wake.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.96),
+		NumberSequenceKeypoint.new(0.18, 0.73),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	wake.WidthScale = NumberSequence.new(1, 0.1)
+	wake.Lifetime, wake.MinLength, wake.FaceCamera = 0.28, 0.15, false
+	wake.Enabled = false
+	wake.Parent = body
+	effect.wake, effect.a0, effect.a1 = wake, a0, a1
+	model.Destroying:Connect(function()
+		avatarEffectsConnection:Disconnect()
+		folder:Destroy()
+	end)
+	return effect
+end
 local MOUNT = CFrame.Angles(math.rad(-35), 0, 0) -- scion vers l'avant et le haut (repere du corps)
 local function rodRig(model)
 	local c = model:FindFirstChild("Canne")
@@ -149,56 +220,136 @@ local function rodPose(rig, root, state, t, p, tension, dt)
 	r.RodTip.w.C0 = r.RodTip.c0 * CFrame.Angles(rad(bend * 0.6 - unfold * 0.8), 0, 0)
 	r.RodCrank.w.C0 = r.RodCrank.c0 * CFrame.Angles(rad(crank % 360), 0, 0)
 end
+task.spawn(require(script.Parent.FishingFX))
 local rodTension = 0
 StateRemote.OnClientEvent:Connect(function(s)
 	if s.phase == "tension" and typeof(s.tension) == "number" then rodTension = math.clamp(s.tension, 0, 1) end
 end)
 
--- Pose cible de chaque os selon l'etat et le temps
-local function pose(rig, state, t, p, moving)
+local function clearAquaticEffects(effect)
+	if not effect then return end
+	effect.wake.Enabled = false
+	effect.wake:Clear()
+	for _, bubble in ipairs(effect.bubbles) do
+		bubble.age = bubble.life
+		bubble.part.Transparency = 1
+	end
+	effect.budget = 0
+	effect.lastPos = nil
+end
+
+local function updateAquaticEffects(rig, root, dt, inWater)
+	local effect = rig.aquaticEffects
+	if not effect or not rig.h then return end
+	local ocean = Config.Ocean
+	local position = root.Position
+	if effect.lastPos and (position - effect.lastPos).Magnitude > 18 then
+		clearAquaticEffects(effect)
+	end
+	effect.lastPos = position
+
+	local h = rig.h
+	local surface = inWater and math.abs(position.Y - ocean.Surface) < 5
+	local moving = inWater and not root.Anchored and rig.swim > 0.22
+	local wake = effect.wake
+	local center = h.Position - h.LookVector * 1.6
+	center = Vector3.new(center.X, ocean.Surface + 0.04, center.Z)
+	local side = h.RightVector * (0.50 + rig.sprint * 0.20)
+	local bodyFrame = effect.a0.Parent.CFrame
+	effect.a0.Position = bodyFrame:PointToObjectSpace(center - side)
+	effect.a1.Position = bodyFrame:PointToObjectSpace(center + side)
+	wake.Enabled = moving and surface
+
+	-- Les bulles se detachent de la caudale, ralentissent et remontent avec la poussee d'Archimede.
+	if moving and player:GetAttribute("LagoonBubbles")~=false then
+		local frequency = (2 + 5 * rig.swim + 8 * rig.sprint + math.abs(rig.turn)) * (surface and 0.4 or 1)
+		effect.budget += dt * frequency * (player:GetAttribute("LagoonQuality")==1 and .25 or 1)
+		while effect.budget >= 1 do
+			effect.budget -= 1
+			effect.cursor = effect.cursor % BUBBLE_COUNT + 1
+			local bubble = effect.bubbles[effect.cursor]
+			local tail = rig.bones.TailFin.TransformedWorldCFrame.Position
+			bubble.position = tail - h.LookVector * 0.55 + h.RightVector * random:NextNumber(-0.4, 0.4)
+			bubble.position = Vector3.new(bubble.position.X, math.min(bubble.position.Y, ocean.Surface - 0.1), bubble.position.Z)
+			bubble.velocity = -h.LookVector * random:NextNumber(1.0, 3.2)
+				+ h.RightVector * random:NextNumber(-1, 1)
+				+ Vector3.yAxis * random:NextNumber(0.7, 1.8)
+			bubble.life, bubble.age = random:NextNumber(0.55, 1.15), 0
+			bubble.size = random:NextNumber(0.10, 0.25)
+		end
+	else
+		effect.budget = 0
+	end
+	for _, bubble in ipairs(effect.bubbles) do
+		if bubble.age < bubble.life then
+			bubble.age += dt
+			local progress = math.min(bubble.age / bubble.life, 1)
+			bubble.velocity = bubble.velocity:Lerp(Vector3.yAxis * 2.4, math.min(dt * 2, 1))
+			bubble.position += bubble.velocity * dt
+			if bubble.position.Y >= ocean.Surface or progress >= 1 then
+				bubble.age = bubble.life
+				bubble.part.Transparency = 1
+			else
+				bubble.part.Position = bubble.position
+				bubble.part.Size = Vector3.one * bubble.size * (1 + progress * 0.7)
+				bubble.part.Transparency = 0.48 + 0.52 * progress * progress
+			end
+		end
+	end
+end
+
+-- Pose cible, avec une onde continue et un fondu entre repos, nage et sprint.
+local function pose(rig, state, t, p)
 	local a = rig.axes
 	local out = {}
-	local freq, amps, fin, finFreq, sway = 1.5, { 6, 9, 12 }, 14, 2, 0
-	if moving then
-		-- nage : vague lente qui part du corps et s'amplifie jusqu'a la caudale, nageoires pectorales plaquees
-		local fast = moving == "sprint"
-		freq, amps, fin, finFreq, sway = fast and 4.2 or 3, fast and { 10, 18, 30 } or { 8, 15, 24 }, 8, fast and 4.2 or 3, fast and 6 or 4
-	end
-	if state == "tension" then freq, amps, fin, finFreq, sway = 12, { 16, 26, 38 }, 30, 10, 0 end
-	local w = t * freq
-	out.Rear = rot(a.Rear.U, amps[1] * math.sin(w))
-	out.Peduncle = rot(a.Peduncle.U, amps[2] * math.sin(w - 0.7))
-	out.TailFin = rot(a.TailFin.U, amps[3] * math.sin(w - 1.4))
-	local flap = fin * math.sin(t * finFreq)
-	out.PectoralFin_L = rot(a.PectoralFin_L.F, flap)
-	out.PectoralFin_R = rot(a.PectoralFin_R.F, -flap)
-	out.DorsalFin = rot(a.DorsalFin.S, 3 * math.sin(t * 1.3))
-	out.Root = CFrame.new(a.Root.U * 0.12 * math.sin(t * 1.2)) * rot(a.Root.F, 2 * math.sin(t * 0.9))
-	out.Body = state == "tension" and rot(a.Body.U, 4 * math.sin(t * 20))
-		or (sway > 0 and rot(a.Body.U, sway * math.sin(w + 0.7)) or rot(a.Body.S, 2 * math.sin(t * 1.1)))
-	if state == "cast" then
-		-- lancer : dorsale qui se dresse, petit coup de queue
+	local swim, sprint = rig.swim, rig.sprint
+	local w = rig.phase
+	local rear = 3 + 5 * swim + 5 * sprint
+	local peduncle = 5 + 7 * swim + 7 * sprint
+	local tail = 7 + 10 * swim + 10 * sprint
+	local turn = math.clamp(rig.turn * 4, -10, 10)
+	out.Rear = rot(a.Rear.U, rear * math.sin(w) - turn * 0.4)
+	out.Peduncle = rot(a.Peduncle.U, peduncle * math.sin(w - 0.85) - turn * 0.6)
+	out.TailFin = rot(a.TailFin.U, tail * math.sin(w - 1.7) - turn * 0.7)
+	-- Les pectorales stabilisent et freinent au repos ; elles se replient pendant le sprint.
+	local finAmplitude = (15 - 5 * swim) * (1 - 0.78 * sprint)
+	local left = finAmplitude * math.sin(w * 0.5 + 0.3)
+	local right = finAmplitude * math.sin(w * 0.5 + 1.1)
+	out.PectoralFin_L = rot(a.PectoralFin_L.F, left + turn * 0.4) * rot(a.PectoralFin_L.U, -24 * sprint)
+	out.PectoralFin_R = rot(a.PectoralFin_R.F, -right + turn * 0.4) * rot(a.PectoralFin_R.U, 24 * sprint)
+	out.DorsalFin = rot(a.DorsalFin.S, 3 * math.sin(w - 0.4) - 13 * sprint) * rot(a.DorsalFin.F, -turn * 0.3)
+	out.Root = CFrame.new(a.Root.U * (0.13 - 0.09 * swim) * math.sin(t * 1.5)) * rot(a.Root.F, (2 - sprint) * math.sin(w))
+	out.Body = rot(a.Body.U, (1.5 + 2.5 * swim) * math.sin(w + 0.8)) * rot(a.Body.S, 1.5 * math.sin(t * 1.1) - 3 * sprint)
+	if state == "tension" then
+		local pull = math.clamp(rodTension, 0, 1)
+		out.Body = rot(a.Body.S, -5 - 8 * pull) * rot(a.Body.U, 4 * math.sin(t * 13))
+		out.Rear = rot(a.Rear.U, 12 * math.sin(w))
+		out.Peduncle = rot(a.Peduncle.U, 21 * math.sin(w - 0.8))
+		out.TailFin = rot(a.TailFin.U, 28 * math.sin(w - 1.6))
+		out.PectoralFin_L = rot(a.PectoralFin_L.F, 22 + 10 * math.sin(w))
+	elseif state == "cast" then
 		local e = math.sin(math.pi * math.clamp(p / 0.7, 0, 1))
+		out.Body = rot(a.Body.S, 9 * e) * rot(a.Body.U, -8 * e)
+		out.PectoralFin_L = rot(a.PectoralFin_L.F, 24 * e)
 		out.DorsalFin = CFrame.new(a.DorsalFin.U * 0.25 * e) * rot(a.DorsalFin.S, 20 * e)
 		out.TailFin = rot(a.TailFin.U, 35 * math.sin(p * 18) * (1 - math.clamp(p / 0.7, 0, 1)))
 	elseif state == "joy" then
-		-- capture : saut, nageoires grandes ouvertes
 		local e = math.sin(math.pi * math.clamp(p / 1.2, 0, 1))
 		out.Root = CFrame.new(a.Root.U * 1.2 * e) * rot(a.Root.F, 8 * math.sin(p * 10) * e)
+		out.Body = rot(a.Body.S, -12 * e)
 		out.PectoralFin_L = rot(a.PectoralFin_L.F, 55 * e)
 		out.PectoralFin_R = rot(a.PectoralFin_R.F, -55 * e)
 		out.DorsalFin = CFrame.new(a.DorsalFin.U * 0.2 * e) * rot(a.DorsalFin.S, 15 * e)
-		out.TailFin = rot(a.TailFin.U, 30 * math.sin(p * 14))
+		out.TailFin = rot(a.TailFin.U, 30 * math.sin(p * 14) * e)
 	end
-	-- P5.4 : la nageoire droite tient la canne ; elle porte le geste du lancer et se crispe en tension
+	-- La nageoire droite continue de suivre la canne.
 	if state ~= "idle" then
 		local sh = rodAngles(state, t, p, rodTension)
 		out.PectoralFin_R = rot(a.PectoralFin_R.F, -0.6 * sh - 15)
 	end
-	-- clignement : les os ne gerent pas l'echelle ; l'oeil recule dans la tete pendant 0,12 s
-	local blink = os.clock() < rig.blinkUntil
-	out.Eye_L = blink and CFrame.new(-a.Eye_L.F * 0.2) or CFrame.identity
-	out.Eye_R = blink and CFrame.new(-a.Eye_R.F * 0.2) or CFrame.identity
+	local blink = math.sin(math.pi * math.clamp((rig.blinkUntil - os.clock()) / 0.18, 0, 1))
+	out.Eye_L = CFrame.new(-a.Eye_L.F * 0.2 * blink)
+	out.Eye_R = CFrame.new(-a.Eye_R.F * 0.2 * blink)
 	return out
 end
 
@@ -206,25 +357,50 @@ RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
 	if localState == "cast" and now - stateStart > 0.7 then setState("idle") end
 	if localState == "joy" and now - stateStart > 1.2 then setState("idle") end
-	local alpha = math.min(1, dt * 12)
+	dt = math.min(dt, 0.1)
+	local alpha = 1 - math.exp(-dt * 18)
 	local camPos = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
 	for _, pl in ipairs(Players:GetPlayers()) do
 		local char = pl.Character
 		local model = char and char:FindFirstChild("FishModel")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		-- poissons des autres joueurs trop loin pour etre vus en detail : pas d'animation des os
-		if model and root and pl ~= player and camPos and (root.Position - camPos).Magnitude > FAR_FISH then model = nil end
+		if model and root and pl ~= player and camPos and (root.Position - camPos).Magnitude > FAR_FISH then
+			local farRig = rigs[model]
+			if farRig and farRig.aquaticEffects and farRig.aquaticEffects.lastPos then
+				clearAquaticEffects(farRig.aquaticEffects)
+			end
+			model = nil
+		end
 		if model and root then
 			local rig = rigs[model]
 			if rig == nil then
 				rig = prepare(model) or false
 				rigs[model] = rig
+				if rig then rig.aquaticEffects = createAquaticEffects(model, rig) end
 			end
 			if rig then
 				if now > rig.nextBlink then
-					rig.blinkUntil, rig.nextBlink = now + 0.12, now + math.random(25, 55) / 10
+					rig.blinkUntil, rig.nextBlink = now + 0.18, now + math.random(25, 55) / 10
 				end
-				-- orientation du poisson et depart de la ligne a la bouche
+				local state = pl == player and localState or "idle"
+				local v = root.AssemblyLinearVelocity
+				local speed = Vector3.new(v.X, v.Y * 0.75, v.Z).Magnitude
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				local ocean = Config.Ocean
+				local pos = root.Position
+				local inWater = pos.Y <= ocean.Surface + 1.5 and pos.Y >= ocean.Floor
+					and pos.X >= ocean.MinX and pos.X <= ocean.MaxX and pos.Z >= ocean.MinZ and pos.Z <= ocean.MaxZ
+				local moving = not root.Anchored and inWater and speed > 2
+				local swimTarget = moving and math.clamp(speed / Biomes.Swim.Speed, 0, 1) or 0
+				local sprintTarget = moving and hum and hum.WalkSpeed >= Biomes.Swim.SprintSpeed
+					and math.clamp((speed - 16) / 25, 0, 1) or 0
+				local blend = 1 - math.exp(-dt * 5)
+				rig.swim += (swimTarget - rig.swim) * blend
+				rig.sprint += (sprintTarget - rig.sprint) * blend
+				local beat = state == "tension" and 2.5 or (0.42 + 0.85 * rig.swim + 1.05 * rig.sprint)
+				rig.phase = (rig.phase + dt * math.pi * 2 * beat) % (math.pi * 4)
+
+				-- Orientation du poisson et depart de la ligne a la bouche.
 				if rig.weld and rig.weld.Parent then
 					local h = steer(rig, root, dt)
 					rig.h = h
@@ -232,17 +408,14 @@ RunService.RenderStepped:Connect(function(dt)
 					local att = root:FindFirstChild("LineAnchor")
 					if att and typeof(rig.mouth) == "Vector3" then att.Position = root.CFrame:PointToObjectSpace(h * rig.mouth) end
 				end
-				local v = root.AssemblyLinearVelocity
-				local speed = Vector3.new(v.X, v.Y * 0.5, v.Z).Magnitude
-				local moving = not root.Anchored and speed > 3 and (speed > 40 and "sprint" or "swim") or false
-				local state = pl == player and localState or "idle"
-				local target = pose(rig, state, now + rig.phase, now - stateStart, moving)
+				local target = pose(rig, state, now, now - stateStart)
 				for n, cf in pairs(target) do
 					local bone = rig.bones[n]
 					bone.Transform = bone.Transform:Lerp(cf, alpha)
 				end
+				updateAquaticEffects(rig, root, dt, inWater)
 				if rig.rod == nil then rig.rod = rodRig(model) end
-				if rig.rod then rodPose(rig, root, state, now + rig.phase, now - stateStart, pl == player and rodTension or 0, dt) end
+				if rig.rod then rodPose(rig, root, state, now, now - stateStart, pl == player and rodTension or 0, dt) end
 			end
 		end
 	end

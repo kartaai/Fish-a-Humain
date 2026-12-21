@@ -19,7 +19,7 @@ FishingCatalog.StatLabels = { Power = "Puissance", Precision = "Précision", Spe
 
 -- Appats de base (ceux de Config.Baits, memes conditions de deblocage).
 -- Attraction : multiplicateur de portee par metier (0 = ignore). Likes : preference par personnalite.
--- RarityBonus : chance supplementaire d'ameliorer la rarete a la capture.
+-- RarityBonus : priorité d’attraction des raretés.
 FishingCatalog.BaitStats = {
 	Pizza = { Attraction = { Farmer = 1, Cook = 0.35 }, Likes = { Calm = 1.2, Curious = 1.1, Wary = 0.9 }, RarityBonus = 0 },
 	Pan = { Attraction = { Cook = 1, Farmer = 0.35 }, Likes = { Strong = 1.2, Calm = 1.05 }, RarityBonus = 0 },
@@ -33,7 +33,7 @@ FishingCatalog.BaitStats = {
 -- Ils n'attirent que les metiers dont l'appat de base est deja debloque.
 FishingCatalog.ConsumableOrder = { "Golden", "Soothing", "Rainbow", "Magnet" }
 FishingCatalog.Consumables = {
-	Golden = { Label = "Appât doré", Price = 25, Level = 2, AllJobs = 1, RarityBonus = 0.15, Hint = "attire tous les métiers débloqués, +15 % de rareté" },
+	Golden = { Label = "Appât doré", Price = 25, Level = 2, AllJobs = 1, RarityBonus = 0.15, Hint = "attire tous les métiers débloqués, +15 % de chance d’attraction rare" },
 	Soothing = { Label = "Appât apaisant", Price = 20, Level = 3, AllJobs = 0.9, Calm = true, Hint = "l'humain mord sans se méfier, tire et s'emballe moins" },
 	Rainbow = { Label = "Ver arc-en-ciel", Price = 40, Level = 4, AllJobs = 0.8, MutationChance = 0.25, Hint = "25 % de chance d'ajouter une mutation" },
 	Magnet = { Label = "Appât aimanté", Price = 30, Level = 6, AllJobs = 1.6, InstantBite = true, Hint = "portée ×1,6, morsure immédiate" },

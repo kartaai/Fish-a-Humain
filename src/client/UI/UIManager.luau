@@ -16,6 +16,10 @@ local A = require(script.Parent.UIAnimations)
 local C = require(script.Parent.UIComponents)
 local Screens = require(script.Parent.UIScreens)
 local ObserveCam = require(script.Parent.ObserveCam)
+local Preferences=require(script.Parent.Preferences)
+local Markers = require(script.Parent.WorldMarkers)
+local Album=require(script.Parent.Collection)
+local CaptureToast = require(script.Parent.CaptureToast)
 
 local M = {}
 local new = C.new
@@ -37,31 +41,71 @@ function M.start()
 	-- ===== Racine : zones sures (encoche, barre Roblox), echelle selon l'ecran =====
 	local gui = new("ScreenGui", {
 		Name = "FAHInterface", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, DisplayOrder = 5,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, ClipToDeviceSafeArea = true, DisplayOrder = 5,
 	}, player:WaitForChild("PlayerGui"))
 	local root = new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui)
 	local rootScale = new("UIScale", {}, root)
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local hud = new("Frame", { Name = "HUD", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
 	local fightLayer = new("Frame", { Name = "Fight", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, root)
 	local toastLayer = new("Frame", { Name = "Toasts", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
+	local showCapture = CaptureToast.create(toastLayer)
 	local dim = new("TextButton", { Name = "Dim", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(0, 0.02, 0.05), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Selectable = false }, root)
 	local winLayer = new("Frame", { Name = "Windows", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root)
 
 	local sprintHolder -- defini plus bas (position adaptee au tactile)
+	local layout = {}
 	local function rescale()
 		local s = gui.AbsoluteSize
 		if s.X < 10 then return end
-		local k = math.clamp(math.min(s.X / T.Design.X, s.Y / T.Design.Y), 0.5, 1.35)
+		touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local portraitMode = s.Y > s.X * 1.1
+		local changed = layout.portrait ~= portraitMode
+		layout.portrait = portraitMode
+		local k = math.clamp(math.min(s.X / (portraitMode and 690 or T.Design.X), s.Y / T.Design.Y), 0.25, 1.35)
 		rootScale.Scale = k
 		root.Size = UDim2.fromScale(1 / k, 1 / k)
+		if layout.baitBar then
+			layout.baitBar.Position = UDim2.new(0.5, 0, 1, portraitMode and -145 / k or -16)
+			A.scaleOf(layout.baitBar).Scale = portraitMode and 1.34 or 1
+		end
+		if layout.levelToast then layout.levelToast.Position = UDim2.fromOffset(12, portraitMode and 295 or 118) end
+		if layout.menu then layout.menu.Size = UDim2.fromOffset(portraitMode and 500 or 470, portraitMode and 540 or 450) end
+		if layout.screen then layout.screen.Size = UDim2.fromOffset(portraitMode and 656 or 808, portraitMode and 700 or 452) end
+		if layout.bait then
+			layout.bait.Size = UDim2.fromOffset(portraitMode and 656 or 808, portraitMode and 650 or 430)
+			layout.baitGrid.CellSize = portraitMode and UDim2.new(0.5, -8, 1 / 3, -9) or UDim2.new(1 / 3, -10, 0.5, -7)
+			layout.baitGrid.FillDirectionMaxCells = portraitMode and 2 or 3
+		end
+		if layout.map then layout.map.Size = UDim2.fromOffset(portraitMode and 656 or 860, portraitMode and 550 or 480) end
+		if layout.menuButton then
+			layout.menuButton.Size = UDim2.fromOffset(portraitMode and 80 or 68, portraitMode and 80 or 68)
+			local utilitySize = touch and math.max(portraitMode and 56 or 47, 40 / k) or 47
+			layout.mapButton.Size = UDim2.fromOffset(utilitySize, utilitySize)
+			layout.mapButton.Position = UDim2.new(1, -16, 0, utilitySize * 0.5 + 6)
+			layout.settingsButton.Size = layout.mapButton.Size
+			layout.settingsButton.Position = UDim2.new(1, -26 - utilitySize, 0, utilitySize * 0.5 + 6)
+		end
 		if sprintHolder and touch then
 			-- au-dessus et a gauche du bouton de saut tactile de Roblox
 			local big = math.min(s.X, s.Y) > 500
-			sprintHolder.Position = UDim2.new(1, -(big and 190 or 110) / k, 1, -(big and 40 or 26) / k)
+			sprintHolder.Size = UDim2.fromOffset(portraitMode and 92 or 78, portraitMode and 92 or 78)
+			sprintHolder.Position = UDim2.new(1, -(portraitMode and 50 or big and 160 or 120) / k, 1, -(portraitMode and 205 or big and 75 or 65) / k)
+		elseif sprintHolder then
+			sprintHolder.Size = UDim2.fromOffset(78, 78)
+			sprintHolder.Position = UDim2.new(1, -22, 1, -22)
 		end
+		if layout.gauge then
+			layout.gauge.Position = UDim2.new(0.5, 0, 1, portraitMode and -145 / k or -14)
+			layout.pull.Position = UDim2.new(1, portraitMode and -62 / k or touch and -150 / k or -140,
+				1, portraitMode and -245 / k or touch and -115 / k or -146)
+			layout.abandon.Position = layout.pull.Position - UDim2.fromOffset(0, 104)
+		end
+		if changed and st.window == "sub" and layout.redraw then task.defer(layout.redraw, true) end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(rescale)
+	task.spawn(Markers.start)
 
 	local function req(...) RequestRemote:FireServer(...) end
 	local function root3()
@@ -78,7 +122,7 @@ function M.start()
 	end
 
 	-- ===== Notifications =====
-	local toast = new("Frame", { Name = "Message", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96), Size = UDim2.fromOffset(520, 40), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.05, Visible = false }, toastLayer)
+	local toast = new("Frame", { Name = "Message", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 102), Size = UDim2.fromOffset(420, 42), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.05, Visible = false }, toastLayer)
 	C.corner(toast)
 	C.stroke(toast, T.Turq, 2, 0.4)
 	local toastText = C.text(toast, { TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -28, 1, -8), Position = UDim2.fromOffset(14, 4) })
@@ -89,12 +133,16 @@ function M.start()
 		toastText.Text = text
 		toast.Visible = true
 		A.pop(toast, 1.08)
-		task.delay(6, function() if t == toastToken then toast.Visible = false end end)
+		task.delay(4, function() if t == toastToken then toast.Visible = false end end)
 	end
-	MsgRemote.OnClientEvent:Connect(showToast)
+	MsgRemote.OnClientEvent:Connect(function(message)
+		-- La fiche de capture structuree remplace le grand texte de la meme prise.
+		if type(message) == "string" and string.sub(message, 1, 8) == "Capture " then return end
+		showToast(message)
+	end)
 
-	local banner = C.text(toastLayer, { Name = "RegionBanner", TextSize = 46, FontFace = T.FontHeavy, TextColor3 = T.Yellow, TextStrokeTransparency = 1, TextTransparency = 1,
-		TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.27), Size = UDim2.fromOffset(700, 60) })
+	local banner = C.text(toastLayer, { Name = "RegionBanner", TextSize = 25, FontFace = T.FontHeavy, TextColor3 = T.Yellow, TextStrokeTransparency = 1, TextTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 88), Size = UDim2.fromOffset(390, 32) })
 	banner.TextStrokeColor3 = T.Navy
 	local bannerToken = 0
 	local function showBanner(text)
@@ -106,12 +154,13 @@ function M.start()
 		task.delay(4, function() if t == bannerToken then A.fadeText(banner, false, 0.25) end end)
 	end
 
-	local levelToast = new("Frame", { Name = "LevelUp", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(300, 74), BackgroundColor3 = T.Yellow, Visible = false }, toastLayer)
-	C.corner(levelToast, 20)
-	C.stroke(levelToast, T.White, 3)
-	C.icon(levelToast, "Peche", { Size = UDim2.fromOffset(54, 54), Position = UDim2.fromOffset(14, 10) })
-	local levelTitle = C.text(levelToast, { TextSize = 30, FontFace = T.FontHeavy, TextColor3 = T.TextDark, Position = UDim2.fromOffset(78, 6), Size = UDim2.new(1, -90, 0, 36) })
-	C.text(levelToast, { Text = "Pêcheur : niveau supérieur !", TextSize = 15, TextColor3 = T.TextDark, Position = UDim2.fromOffset(78, 42), Size = UDim2.new(1, -90, 0, 20) })
+	local levelToast = new("Frame", { Name = "LevelUp", Position = UDim2.fromOffset(12, 118), Size = UDim2.fromOffset(232, 60), BackgroundColor3 = T.Yellow, Visible = false }, toastLayer)
+	layout.levelToast = levelToast
+	C.corner(levelToast, 16)
+	C.stroke(levelToast, T.White, 2.5)
+	C.icon(levelToast, "Peche", { Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(9, 8) })
+	local levelTitle = C.text(levelToast, { TextSize = 23, FontFace = T.FontHeavy, TextColor3 = T.TextDark, Position = UDim2.fromOffset(61, 6), Size = UDim2.new(1, -70, 0, 26) })
+	C.text(levelToast, { Text = "Niveau supérieur !", TextSize = 14, TextColor3 = T.TextDark, Position = UDim2.fromOffset(61, 32), Size = UDim2.new(1, -70, 0, 19) })
 	local function showLevelUp(level)
 		levelTitle.Text = "Niveau " .. level
 		levelToast.Visible = true
@@ -120,13 +169,13 @@ function M.start()
 	end
 
 	-- ===== HUD haut centre : biome, boussole, distance, profondeur =====
-	local locPill = new("Frame", { Name = "Location", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(250, 50), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.04 }, hud)
-	C.corner(locPill)
-	C.stroke(locPill, T.CardStroke, 2, 0.2)
+	local locPill = new("Frame", { Name = "Location", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(218, 48), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.14 }, hud)
+	C.corner(locPill, 15)
+	C.stroke(locPill, T.CardStroke, 2, 0.35)
 	local locTitle = C.text(locPill, { TextSize = 18, FontFace = T.FontHeavy, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -28, 0, 24), Position = UDim2.fromOffset(14, 4), Text = "…" })
 	local locSub = C.text(locPill, { TextSize = 13, TextColor3 = T.Turq, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -28, 0, 17), Position = UDim2.fromOffset(14, 28) })
 	-- bande de boussole : visible seulement avec une destination (cap, destination orange, ville turquoise)
-	local compass = new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(250, 20), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.1, ClipsDescendants = true, Visible = false }, hud)
+	local compass = new("Frame", { Name = "Compass", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(218, 20), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.25, ClipsDescendants = true }, hud)
 	C.corner(compass)
 	new("Frame", { Size = UDim2.new(0, 2, 1, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = T.Yellow, BorderSizePixel = 0, ZIndex = 3 }, compass)
 	local marks = {}
@@ -138,19 +187,22 @@ function M.start()
 	local homeMark = new("Frame", { Size = UDim2.fromOffset(8, 14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = T.Turq, ZIndex = 2 }, compass)
 	C.corner(homeMark, 3)
 	-- indication contextuelle (seulement sur un point de peche)
-	local hint = new("Frame", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(380, 28), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.15, Visible = false }, hud)
+	local hint = new("Frame", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -88), Size = UDim2.fromOffset(350, 28), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.22, Visible = false }, hud)
 	C.corner(hint)
 	local hintText = C.text(hint, { TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -20, 1, -6), Position = UDim2.fromOffset(10, 3) })
 
-	-- ===== HUD haut droite : coquillages, niveau, experience =====
-	local wallet = new("Frame", { Name = "Wallet", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(214, 50), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.04 }, hud)
-	C.corner(wallet)
-	C.stroke(wallet, T.CardStroke, 2, 0.2)
-	C.icon(wallet, "Coquillage", { Size = UDim2.fromOffset(36, 36), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0) })
-	local coinLabel = C.text(wallet, { Name = "Coins", Text = "0", TextSize = 22, FontFace = T.FontHeavy, TextColor3 = T.Yellow, Position = UDim2.fromOffset(50, 9), Size = UDim2.fromOffset(84, 32) })
-	new("Frame", { Size = UDim2.fromOffset(2, 30), Position = UDim2.fromOffset(138, 10), BackgroundColor3 = T.CardStroke, BorderSizePixel = 0 }, wallet)
-	local levelLabel = C.text(wallet, { Name = "Level", Text = "Niv. 1", TextSize = 16, FontFace = T.FontHeavy, Position = UDim2.fromOffset(148, 7), Size = UDim2.fromOffset(58, 20) })
-	local xpTrack = new("Frame", { Name = "XP", Position = UDim2.fromOffset(148, 31), Size = UDim2.fromOffset(56, 7), BackgroundColor3 = T.Tab }, wallet)
+	-- ===== Profil en haut a gauche =====
+	local wallet = new("Frame", { Name = "Wallet", Position = UDim2.fromOffset(12, 8), Size = UDim2.fromOffset(205, 72), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.08 }, hud)
+	C.corner(wallet, 18)
+	C.stroke(wallet, T.CardStroke, 2.5, 0.08)
+	local portrait = new("Frame", { Name = "FishAvatar", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(56, 56), BackgroundColor3 = T.Card }, wallet)
+	C.corner(portrait, 16)
+	C.stroke(portrait, T.Turq, 2)
+	C.icon(portrait, "Poisson", { Size = UDim2.fromScale(0.92, 0.92), Position = UDim2.fromScale(0.04, 0.04) })
+	C.icon(wallet, "Coquillage", { Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(75, 43) })
+	local coinLabel = C.text(wallet, { Name = "Coins", Text = "0", TextSize = 20, FontFace = T.FontHeavy, TextColor3 = T.Yellow, Position = UDim2.fromOffset(103, 44), Size = UDim2.fromOffset(94, 22) })
+	local levelLabel = C.text(wallet, { Name = "Level", Text = "Niv. 1", TextSize = 19, FontFace = T.FontHeavy, Position = UDim2.fromOffset(75, 7), Size = UDim2.fromOffset(120, 23) })
+	local xpTrack = new("Frame", { Name = "XP", Position = UDim2.fromOffset(75, 32), Size = UDim2.fromOffset(120, 8), BackgroundColor3 = T.Tab }, wallet)
 	C.corner(xpTrack)
 	local xpFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = T.Turq, BorderSizePixel = 0 }, xpTrack)
 	C.corner(xpFill)
@@ -160,21 +212,32 @@ function M.start()
 		return (out:gsub("^ ", ""))
 	end
 
-	-- ===== Colonne de droite : Menu, Carte, Pêche =====
-	local column = new("Frame", { Name = "RightColumn", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.44, 0), Size = UDim2.fromOffset(74, 3 * 80 + 16), BackgroundTransparency = 1 }, hud)
-	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, column)
-	local function squareButton(parent, name, icon, label, order, onClick)
-		local holder, hit = C.button(parent, { name = name, style = "navy", radius = 16, size = UDim2.fromOffset(74, 80), order = order, onClick = onClick })
-		C.stroke(hit, T.CardStroke, 2, 0.1)
-		C.icon(hit, icon, { Size = UDim2.fromOffset(44, 44), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 7) })
-		C.text(hit, { Text = label, TextSize = 15, FontFace = T.FontHeavy, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -6, 0, 20), Position = UDim2.new(0, 3, 1, -25) })
+	-- ===== Raccourcis ronds, zones de jeu degagees =====
+	local function roundButton(parent, name, icon, size, pos, onClick)
+		local holder, hit = C.button(parent, { name = name, style = "navy", radius = 999, size = UDim2.fromOffset(size, size),
+			pos = pos, anchor = Vector2.new(1, 0.5), onClick = onClick })
+		C.stroke(hit, T.CardStroke, 2.5, 0.05)
+		if icon == "Gear" then C.gear(hit)
+		else C.icon(hit, icon, { Size = UDim2.fromScale(0.72, 0.72), Position = UDim2.fromScale(0.14, 0.14) }) end
 		return holder, hit
 	end
 	local openMenu, openScreen, openBait, openMap, closeWindows -- definies plus bas
-	local menuHolder = squareButton(column, "MenuButton", "Menu", "Menu", 1, function() if st.window == "menu" then closeWindows() else openMenu() end end)
+	local menuHolder = roundButton(hud, "MenuButton", "Menu", 68, UDim2.new(1, -16, 0.43, 0),
+		function() if st.window == "menu" then closeWindows() else openMenu() end end)
+	C.stroke(menuHolder.Hit, T.Turq, 2.5)
 	local menuDot = C.dot(menuHolder.Hit)
-	squareButton(column, "MapButton", "Carte", "Carte", 2, function() if st.window == "map" then closeWindows() else openMap() end end)
-	squareButton(column, "FishButton", "Peche", "Pêche", 3, function() openScreen("Peche") end)
+	layout.menuButton = menuHolder
+	layout.mapButton = roundButton(hud, "MapButton", "Carte", 47, UDim2.new(1, -16, 0, 32), function() if st.window == "map" then closeWindows() else openMap() end end)
+	layout.settingsButton = roundButton(hud, "SettingsButton", "Gear", 47, UDim2.new(1, -73, 0, 32), function() openScreen("Parametres") end)
+	local fishButton = roundButton(hud, "FishButton", "Peche", 54, UDim2.new(1, -23, 0.43, 82), function()
+		local event = player:FindFirstChild("FAHCastCenter")
+		if event then event:Fire() end
+	end)
+	fishButton.Visible = false
+	local aimDot = new("Frame", { Name = "CastReticle", BackgroundColor3 = T.White, Size = UDim2.fromOffset(7, 7),
+		Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, hud)
+	C.corner(aimDot)
+	C.stroke(aimDot, T.Navy, 1.5)
 
 	-- ===== Sprint (bas droite) avec endurance =====
 	local sprinting = false
@@ -184,10 +247,10 @@ function M.start()
 		SprintRemote:FireServer(on)
 	end
 	local sprintHit
-	sprintHolder, sprintHit = squareButton(hud, "SprintButton", "Sprint", "Sprint", 0)
+	sprintHolder, sprintHit = roundButton(hud, "SprintButton", "Sprint", 78, UDim2.new(1, -22, 1, -22))
 	sprintHolder.AnchorPoint = Vector2.new(1, 1)
-	sprintHolder.Position = UDim2.new(1, -100, 1, -14)
-	local staminaFill = new("Frame", { Size = UDim2.new(1, -16, 0, 4), Position = UDim2.new(0, 8, 1, -6), BackgroundColor3 = T.Turq, BorderSizePixel = 0, Visible = false }, sprintHit)
+	C.stroke(sprintHit, T.Turq, 3)
+	local staminaFill = new("Frame", { Size = UDim2.new(1, -24, 0, 5), Position = UDim2.new(0, 12, 1, -14), BackgroundColor3 = T.Turq, BorderSizePixel = 0, Visible = false }, sprintHit)
 	C.corner(staminaFill)
 	sprintHit.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then setSprint(true) end
@@ -196,37 +259,62 @@ function M.start()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then setSprint(false) end
 	end)
 
-	-- ===== Appat equipe (bas centre) =====
-	local baitHolder, baitHit = C.button(hud, { name = "BaitButton", style = "navy", radius = 18, size = UDim2.fromOffset(196, 56), anchor = Vector2.new(0.5, 1), pos = UDim2.new(0.5, 0, 1, -16), onClick = function() openBait() end })
-	local baitStroke = C.stroke(baitHit, T.Yellow, 2.5)
-	local baitIcon = C.icon(baitHit, "Pizza", { Size = UDim2.fromOffset(42, 42), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0) })
-	local baitKind = C.text(baitHit, { Text = "APPÂT", TextSize = 11, FontFace = T.FontHeavy, TextColor3 = T.Yellow, Position = UDim2.fromOffset(60, 8), Size = UDim2.fromOffset(110, 14) })
-	local baitName = C.text(baitHit, { Text = "", TextSize = 16, FontFace = T.FontHeavy, Position = UDim2.fromOffset(60, 22), Size = UDim2.new(1, -90, 0, 24) })
-	C.text(baitHit, { Text = "‹", TextSize = 26, FontFace = T.FontHeavy, TextColor3 = T.Turq, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(22, 26), Rotation = 90 })
+	-- ===== Ratelier horizontal : icones d'appats, selection et verrous =====
+	local baitBar = new("Frame", { Name = "BaitBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.fromOffset(404, 66), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.08 }, hud)
+	C.corner(baitBar, 18)
+	C.stroke(baitBar, T.CardStroke, 2.5, 0.05)
+	layout.baitBar = baitBar
+	local baitSlots = {}
+	for index, name in ipairs(Config.BaitOrder) do
+		local holder, hit = C.button(baitBar, { name = "Bait_" .. name, style = "card", size = UDim2.fromOffset(49, 50),
+			pos = UDim2.fromOffset(7 + (index - 1) * 55, 7), onClick = function()
+				local p = st.profile
+				if p and p.baits[name] == false then openBait()
+				else BaitRemote:FireServer(name) end
+			end })
+		local icon = C.icon(hit, I.Bait[name] or "Poisson", { Size = UDim2.fromScale(0.86, 0.86), Position = UDim2.fromScale(0.07, 0.07) })
+		local lock = C.icon(hit, "Cadenas", { Size = UDim2.fromOffset(17, 17), AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.fromScale(1, 1), Visible = false })
+		baitSlots[name] = { holder = holder, icon = icon, lock = lock, stroke = C.stroke(hit, T.CardStroke, 2) }
+	end
+	local specialHolder, specialHit = C.button(baitBar, { name = "BaitSpecial", style = "navy", size = UDim2.fromOffset(54, 50),
+		pos = UDim2.fromOffset(338, 7), onClick = function() openBait() end })
+	C.icon(specialHit, "Fiole", { Size = UDim2.fromScale(0.75, 0.75), Position = UDim2.fromScale(0.125, 0.05) })
+	local specialCount = C.text(specialHit, { Text = "+", TextSize = 13, TextColor3 = T.Turq, Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.new(0, 0, 1, -15), TextXAlignment = Enum.TextXAlignment.Center })
+	local specialStroke = C.stroke(specialHit, T.CardStroke, 2)
 
 	-- ===== Combat (10) =====
-	local fightPill = new("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(300, 48), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.04 }, fightLayer)
-	C.corner(fightPill)
-	local fightStroke = C.stroke(fightPill, T.CardStroke, 2, 0.2)
-	local fightText = C.text(fightPill, { TextSize = 20, FontFace = T.FontHeavy, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -28, 1, -10), Position = UDim2.fromOffset(14, 5) })
-	local gauge = new("Frame", { Name = "Gauge", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(420, 92), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.04 }, fightLayer)
+	local fightPill = new("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(340, 48), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.04 }, fightLayer)
+	C.corner(fightPill, 16)
+	local fightStroke = C.stroke(fightPill, T.Turq, 2.5, 0.15)
+	local fightText = C.text(fightPill, { TextSize = 18, FontFace = T.FontHeavy, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -88, 1, -10), Position = UDim2.fromOffset(12, 5) })
+	local timerLabel = C.text(fightPill, { Text = "", TextSize = 19, FontFace = T.FontHeavy, TextColor3 = T.Yellow, TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromOffset(62, 36), Position = UDim2.new(1, -68, 0, 6), Visible = false })
+	local gauge = new("Frame", { Name = "Gauge", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(400, 108), BackgroundColor3 = T.Navy, BackgroundTransparency = 0.04 }, fightLayer)
 	C.corner(gauge, 18)
 	C.stroke(gauge, T.CardStroke, 2, 0.2)
-	local track = new("Frame", { Name = "Tension", Position = UDim2.fromOffset(22, 18), Size = UDim2.new(1, -44, 0, 26), BackgroundColor3 = Color3.fromRGB(44, 70, 92) }, gauge)
+	C.text(gauge, { Text = "TENSION  •  ZONE VERTE", TextSize = 13, TextColor3 = T.Muted, Position = UDim2.fromOffset(22, 5), Size = UDim2.new(1, -44, 0, 17) })
+	local track = new("Frame", { Name = "Tension", Position = UDim2.fromOffset(22, 26), Size = UDim2.new(1, -44, 0, 25), BackgroundColor3 = T.Tab }, gauge)
 	C.corner(track, 8)
 	local zoneFrame = new("Frame", { Size = UDim2.fromScale(Config.Zone.Max - Config.Zone.Min, 1), Position = UDim2.fromScale(Config.Zone.Min, 0), BackgroundColor3 = T.Green, BorderSizePixel = 0 }, track)
 	local redEnd = new("Frame", { Size = UDim2.fromScale(0.08, 1), Position = UDim2.fromScale(0.92, 0), BackgroundColor3 = T.Red, BorderSizePixel = 0 }, track)
 	C.corner(redEnd, 6)
 	local needle = new("Frame", { Size = UDim2.new(0, 6, 1, 12), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = T.White, BorderSizePixel = 0, ZIndex = 3 }, track)
 	C.corner(needle, 3)
-	local progTrack = new("Frame", { Name = "Progress", Position = UDim2.fromOffset(22, 60), Size = UDim2.new(1, -110, 0, 12), BackgroundColor3 = Color3.fromRGB(44, 70, 92) }, gauge)
+	C.text(gauge, { Text = "CAPTURE", TextSize = 13, TextColor3 = T.Muted, Position = UDim2.fromOffset(22, 62), Size = UDim2.fromOffset(120, 17) })
+	local progTrack = new("Frame", { Name = "Progress", Position = UDim2.fromOffset(22, 84), Size = UDim2.new(1, -110, 0, 10), BackgroundColor3 = T.Tab }, gauge)
 	C.corner(progTrack)
 	local progFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = T.Yellow, BorderSizePixel = 0 }, progTrack)
 	C.corner(progFill)
-	local progLabel = C.text(gauge, { Text = "0 %", TextSize = 16, FontFace = T.FontHeavy, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -22, 0, 54), Size = UDim2.fromOffset(70, 24) })
-	C.button(fightLayer, { name = "Abandon", text = "Abandonner", textSize = 18, style = "turq", size = UDim2.fromOffset(170, 44), anchor = Vector2.new(0.5, 0.5), pos = UDim2.new(1, -140, 1, -250), onClick = function() AbandonRemote:FireServer() end })
+	local progLabel = C.text(gauge, { Text = "0 %", TextSize = 19, TextColor3 = T.Yellow, FontFace = T.FontHeavy, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -22, 0, 71), Size = UDim2.fromOffset(70, 26) })
+	layout.abandon = C.button(fightLayer, { name = "Abandon", text = "Abandonner", textSize = 18, style = "navy", size = UDim2.fromOffset(170, 44), anchor = Vector2.new(0.5, 0.5), pos = UDim2.new(1, -140, 1, -250), onClick = function() AbandonRemote:FireServer() end })
+	C.stroke(layout.abandon.Hit, T.CardStroke, 2)
 	local pullHolder, pullHit = C.button(fightLayer, { name = "Pull", text = "TIRER", textSize = 28, style = "orange", radius = 999, size = UDim2.fromOffset(118, 118), anchor = Vector2.new(0.5, 0.5), pos = UDim2.new(1, -140, 1, -146) })
+	pullHit.Label.TextWrapped, pullHit.Label.TextScaled, pullHit.Label.TextSize = false, false, 30
 	C.stroke(pullHit, Color3.fromRGB(255, 226, 140), 3)
+	layout.gauge, layout.pull = gauge, pullHolder
 	pullHit.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then HoldRemote:FireServer(true) end
 	end)
@@ -236,7 +324,7 @@ function M.start()
 
 	-- ===== Fenetres =====
 	local function selectFirst(container)
-		if not UserInputService.GamepadEnabled then return end
+		if UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad then return end
 		for _, d in ipairs(container:GetDescendants()) do
 			if d:IsA("GuiButton") and d.Selectable and d.Visible then
 				GuiService.SelectedObject = d
@@ -246,24 +334,37 @@ function M.start()
 	end
 	local windows = {}
 	local function show(name)
+		setSprint(false)
 		for n, w in pairs(windows) do
 			if n ~= name and w.box.Visible then w.box.Visible = false end
 		end
 		st.window = name
 		A.open(windows[name].box, dim)
+		if name == "menu" then
+			local box = windows.menu.box
+			box.Position = UDim2.new(1, 40, 0.5, 0)
+			A.tween(box, { Position = UDim2.new(1, -92, 0.5, 0) }, 0.24, Enum.EasingStyle.Quart)
+		end
+		Markers.suspended = true
 		task.defer(selectFirst, windows[name].box)
 	end
 	function closeWindows()
 		if st.window and windows[st.window] then A.close(windows[st.window].box, dim) end
 		st.window, st.screen = nil, nil
+		Markers.suspended = st.busy
 		GuiService.SelectedObject = nil
 	end
 	dim.Activated:Connect(function() closeWindows() end)
 
 	-- Menu (02)
-	local menuWin = C.window(winLayer, { name = "Menu", title = "Menu", icon = "Poisson", size = Vector2.new(808, 404), onClose = function() closeWindows() end })
+	local menuWin = C.window(winLayer, { name = "Menu", title = "Menu de bord", icon = "Poisson", size = Vector2.new(470, 450), onClose = function() closeWindows() end })
 	windows.menu = menuWin
-	new("UIGridLayout", { CellSize = UDim2.new(0.2, -10, 0.5, -6), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 5 }, menuWin.body)
+	layout.menu = menuWin.box
+	menuWin.box.AnchorPoint = Vector2.new(1, 0.5)
+	menuWin.box.Position = UDim2.new(1, -92, 0.5, 0)
+	menuWin.title.Size = UDim2.new(1, -150, 0, 40)
+	menuWin.info.Visible = false
+	new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -7, 0.25, -7), CellPadding = UDim2.fromOffset(10, 9), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 3 }, menuWin.body)
 	local menuDots = {}
 	local function travel(dest)
 		req("travel", dest)
@@ -271,8 +372,9 @@ function M.start()
 	end
 	local observeStart -- definie plus bas
 	local MENU = {
-		{ "Exploration", "Exploration", "Exploration" }, { "Civilisation", "Civilisation", "Civilisation" }, { "Peche", "Peche", "Pêche" },
-		{ "Ville", "Ville", "Ville" }, { "Boutique", "Boutique", "Boutique" }, { "HumanDex", "HumanDex", "HumanDex" },
+		{ "Inventaire", "Plans", "Inventaire" }, { "HumanDex", "HumanDex", "HumanDex" }, { "Boutique", "Boutique", "Boutique" },
+		{ "Civilisation", "Civilisation", "Civilisation" }, { "Missions", "Peche", "Missions" }, { "Ville", "Ville", "Habitants" },
+		{ "Exploration", "Exploration", "Exploration" }, { "Peche", "Peche", "Pêche" },
 		{ "MaVille", "MaVille", "Ma ville" }, { "Plage", "Plage", "Plage" }, { "Carte", "Carte", "Carte" }, { "Observer", "Observer", "Observer" },
 	}
 	for i, m in ipairs(MENU) do
@@ -309,8 +411,9 @@ function M.start()
 	-- Selecteur d'appat (03)
 	local baitWin = C.window(winLayer, { name = "Baits", title = "Choisir un appât", icon = "Peche", size = Vector2.new(808, 430), onBack = function() openMenu() end, onClose = function() closeWindows() end })
 	windows.bait = baitWin
+	layout.bait = baitWin.box
 	local baitGrid = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -58) }, baitWin.body)
-	new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -10, 0.5, -7), CellPadding = UDim2.fromOffset(14, 14), SortOrder = Enum.SortOrder.LayoutOrder }, baitGrid)
+	layout.baitGrid = new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -10, 0.5, -7), CellPadding = UDim2.fromOffset(14, 14), SortOrder = Enum.SortOrder.LayoutOrder }, baitGrid)
 	local baitFooter = C.text(baitWin.body, { Text = "Un appât verrouillé indique le bâtiment à ouvrir.", TextSize = 15, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -6), Size = UDim2.new(1, -440, 0, 34) })
 	C.button(baitWin.body, { text = "Appâts spéciaux", textSize = 17, style = "turq", size = UDim2.fromOffset(212, 40), anchor = Vector2.new(1, 1), pos = UDim2.new(1, 0, 1, -4), onClick = function() openScreen("Peche", "Appâts spéciaux") end })
 	local unequipHolder = C.button(baitWin.body, { text = "Retirer le spécial", textSize = 15, style = "red", size = UDim2.fromOffset(190, 40), anchor = Vector2.new(1, 1), pos = UDim2.new(1, -224, 1, -4), onClick = function() req("equipSpecial", false) end })
@@ -354,6 +457,7 @@ function M.start()
 	-- Sous-menus (04-09)
 	local subWin = C.window(winLayer, { name = "Screen", title = "", icon = "Peche", size = Vector2.new(808, 452), onBack = function() openMenu() end, onClose = function() closeWindows() end })
 	windows.sub = subWin
+	layout.screen = subWin.box
 	local tabRow = new("Frame", { Name = "Tabs", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40) }, subWin.body)
 	local list = new("ScrollingFrame", {
 		Name = "List", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 4, 1, -52),
@@ -364,14 +468,21 @@ function M.start()
 
 	local renderScreen
 	local ui = {}
+	ui.top=function() renderScreen(false) end
+	ui.panel=function(h)
+		return new("Frame",{BackgroundTransparency=1,Size=UDim2.new(1,-8,0,h),LayoutOrder=C.nextOrder(list)},list)
+	end
 	ui.req = req
 	ui.openBait = function() openBait() end
+	ui.openScreen = function(id, tab) openScreen(id, tab) end
+	ui.equipBait = function(id) BaitRemote:FireServer(id) end
 	ui.openMap = function(id) openMap(id) end
 	ui.travel = travel
 	ui.redraw = function() renderScreen(true) end
 	ui.row = function(o) return C.row(list, o) end
 	ui.note = function(text, h, color) return C.note(list, text, h, color) end
-	ui.grid = function(cols, h) return C.grid(list, cols, h) end
+	ui.grid = function(cols, h) return C.grid(list, layout.portrait and math.min(cols, 2) or cols, h) end
+	ui.stats = function(entries) return C.statStrip(list, entries, layout.portrait and 3 or #entries) end
 	ui.card = function(grid, o) return C.card(grid, o) end
 	ui.distanceToCity = function()
 		local p, r = plotPos(), root3()
@@ -397,6 +508,7 @@ function M.start()
 		local def = Screens[st.screen]
 		local p = st.profile
 		if not def then return end
+		list.UIListLayout.Padding=UDim.new(0,st.screen=="Parametres" and 6 or 10)
 		local keep = keepScroll and list.CanvasPosition or Vector2.zero
 		for _, c in ipairs(list:GetChildren()) do
 			if c:IsA("GuiObject") then c:Destroy() end
@@ -404,6 +516,14 @@ function M.start()
 		list:SetAttribute("N", 0)
 		subWin.title.Text = def.title
 		I.apply(subWin.icon, def.icon)
+		if def.icon == "Gear" then
+			subWin.icon.ImageTransparency = 1
+			if not subWin.icon:FindFirstChild("Gear") then C.gear(subWin.icon) end
+		else
+			subWin.icon.ImageTransparency = 0
+			local gear = subWin.icon:FindFirstChild("Gear")
+			if gear then gear:Destroy() end
+		end
 		if not p then
 			subWin.info.Text = ""
 			C.note(list, "Chargement…")
@@ -428,22 +548,32 @@ function M.start()
 		task.defer(function() list.CanvasPosition = keep end)
 	end
 	function openScreen(id, tab)
+		showCapture(nil)
+		if id=="HumanDex" and not (st.screen=="HumanDex" and tab=="Album") then Album.request(ui) end
 		st.screen = id
 		if tab then st.tab = tab elseif st.lastScreen ~= id then st.tab = nil end
 		st.lastScreen = id
 		renderScreen(false)
 		show("sub")
 	end
+	layout.redraw = renderScreen
 
 	-- ===== Carte (Exploration > Carte, bouton Carte, touche M) =====
 	local mapWin = C.window(winLayer, { name = "Map", title = "Carte de l'océan", icon = "Carte", size = Vector2.new(860, 480), onBack = function() openMenu() end, onClose = function() closeWindows() end })
 	windows.map = mapWin
+	layout.map = mapWin.box
 	mapWin.info.Text = "Touche une région ou ta ville"
 	local W, Hh = O.MaxX - O.MinX, O.MaxZ - O.MinZ
 	local sea = new("Frame", { Name = "Sea", Size = UDim2.new(0.62, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(26, 104, 150) }, mapWin.body)
 	C.corner(sea, 14)
 	C.stroke(sea, T.CardStroke, 2)
-	new("UIAspectRatioConstraint", { AspectRatio = W / Hh }, sea)
+	new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(28, 101, 135), Color3.fromRGB(9, 55, 85)), Rotation = 35 }, sea)
+	for i = 1, 7 do
+		new("Frame", { BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 1), Position = UDim2.fromScale(0, i / 8),
+			BackgroundColor3 = T.Turq, BackgroundTransparency = 0.88 }, sea)
+		new("Frame", { BorderSizePixel = 0, Size = UDim2.new(0, 1, 1, 0), Position = UDim2.fromScale(i / 8, 0),
+			BackgroundColor3 = T.Turq, BackgroundTransparency = 0.88 }, sea)
+	end
 	local info = new("Frame", { Name = "Info", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.36, 0, 1, 0), BackgroundColor3 = T.Card }, mapWin.body)
 	C.corner(info, 14)
 	C.stroke(info, T.CardStroke, 1.5)
@@ -599,7 +729,7 @@ function M.start()
 		local dir = Vector3.new(1, 0, 0) -- le sas regarde vers +X
 		root.CFrame = CFrame.lookAt(v.door, v.door + dir)
 		setFishHidden(false)
-		local info = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		local info = TweenInfo.new(Preferences.camera and 1.2 or .01, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 		TweenService:Create(cam, info, { CFrame = CFrame.lookAt(v.outside - dir * 20 + Vector3.new(0, 7, 0), v.outside + dir * 10) }):Play()
 		local tw = TweenService:Create(root, info, { CFrame = CFrame.lookAt(v.outside, v.outside + dir) })
 		tw:Play()
@@ -615,7 +745,7 @@ function M.start()
 		gateVisit = { center = c, door = door, outside = outside }
 		root.Anchored = true
 		-- le poisson file dans le tube jusqu'a la membrane, puis la camera plonge dans la ville
-		local tw = TweenService:Create(root, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { CFrame = CFrame.lookAt(door, door - Vector3.new(1, 0, 0)) })
+		local tw = TweenService:Create(root, TweenInfo.new(Preferences.camera and 0.6 or .01, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { CFrame = CFrame.lookAt(door, door - Vector3.new(1, 0, 0)) })
 		tw:Play()
 		tw.Completed:Wait()
 		setFishHidden(true)
@@ -653,7 +783,17 @@ function M.start()
 		obsBar.Visible = obs and not busy
 		gauge.Visible = st.fight
 		pullHolder.Visible = st.fight
+		timerLabel.Visible = st.fight
+		Markers.suspended = obs or busy or st.window ~= nil
 	end
+
+	require(script.Parent.CitySight).start(root,obsBar,st,plotPos,function(c)
+		closeWindows()
+		ObserveCam.start(function() return c end,function() applyMode() end)
+	end,function(house)
+		ObserveCam.stop()
+		openScreen(house and "Ville" or "Civilisation",house and "Habitants" or "Bâtiments")
+	end)
 
 	-- ===== Donnees du profil =====
 	local lastCoins, lastLevel
@@ -682,18 +822,20 @@ function M.start()
 		for _, cdef in ipairs(p.consumables or {}) do
 			if cdef.Id == p.special then special = cdef end
 		end
-		if special then
-			I.apply(baitIcon, "Fiole")
-			baitKind.Text = "APPÂT SPÉCIAL"
-			baitName.Text = ("%s ×%d"):format(FC.Consumables[special.Id].Label, special.Count)
-			baitStroke.Color = T.Turq
-		else
-			local b = p.bait or "Pizza"
-			I.apply(baitIcon, I.Bait[b] or "Pizza")
-			baitKind.Text = "APPÂT"
-			baitName.Text = Config.Baits[b] and Config.Baits[b].Label or b
-			baitStroke.Color = T.Yellow
+		for name, slot in pairs(baitSlots) do
+			local locked = p.baits and p.baits[name] == false
+			local equipped = not special and name == (p.bait or "Pizza")
+			slot.lock.Visible = locked
+			slot.icon.ImageTransparency = locked and 0.52 or 0
+			slot.stroke.Color = equipped and T.Yellow or T.CardStroke
+			slot.stroke.Thickness = equipped and 3.5 or 2
+			C.setStyle(slot.holder, equipped and "navy" or "card")
+			if slot.wasLocked and not locked then A.pop(slot.holder, 1.16) end
+			slot.wasLocked = locked
 		end
+		specialStroke.Color = special and T.Turq or T.CardStroke
+		specialStroke.Thickness = special and 3.5 or 2
+		specialCount.Text = special and ("×" .. special.Count) or "+"
 	end
 	local function setCoins(n)
 		if lastCoins and n ~= lastCoins then
@@ -701,9 +843,9 @@ function M.start()
 			A.pop(coinLabel, n > lastCoins and 1.25 or 0.9)
 			if n > lastCoins then
 				local plus = C.text(toastLayer, { Text = "+" .. (n - lastCoins), TextSize = 20, FontFace = T.FontHeavy, TextColor3 = T.Yellow, TextStrokeTransparency = 0.4, TextStrokeColor3 = T.Navy,
-					AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -96, 0, 60), Size = UDim2.fromOffset(90, 26), TextXAlignment = Enum.TextXAlignment.Right })
+					Position = UDim2.fromOffset(107, 78), Size = UDim2.fromOffset(90, 26), TextXAlignment = Enum.TextXAlignment.Right })
 				plus.TextStrokeColor3 = T.Navy
-				A.tween(plus, { Position = UDim2.new(1, -96, 0, 84), TextTransparency = 1, TextStrokeTransparency = 1 }, 0.25, Enum.EasingStyle.Quad).Completed:Connect(function()
+				A.tween(plus, { Position = UDim2.fromOffset(107, 102), TextTransparency = 1, TextStrokeTransparency = 1 }, 0.25, Enum.EasingStyle.Quad).Completed:Connect(function()
 					task.wait(0.6)
 					plus:Destroy()
 				end)
@@ -715,6 +857,9 @@ function M.start()
 	end
 	local function setProfile(p)
 		st.profile = p
+		Preferences.load(p.preferences or {})
+		player:SetAttribute("PrivateVitrine",game.HttpService:JSONEncode(p.display or {}))
+		player:SetAttribute("MyPlot",plotPos())
 		setCoins(p.coins)
 		local f = p.fisher or { Level = p.fisherLevel or 1, XP = 0, Next = 1 }
 		levelLabel.Text = "Niv. " .. f.Level
@@ -732,8 +877,23 @@ function M.start()
 	-- ===== Etats du serveur =====
 	local BUSY = { approach = true, examine = true, tension = true }
 	StateRemote.OnClientEvent:Connect(function(s)
-		if s.phase == "profile" then
+		if s.phase=="album" or s.phase=="private" then
+			Album.receive(s)
+			if st.window=="sub" and st.screen=="HumanDex" then renderScreen(false) end
+			return
+		elseif s.phase == "captureCard" then
+			showCapture(s)
+			if st.screen=="HumanDex" then Album.request(ui) end
+			return
+		elseif s.phase == "profile" then
 			setProfile(s)
+			return
+		elseif s.phase == "settle" then
+			if st.profile then
+				st.profile.civ=s.civ
+				updateDots(st.profile)
+				if st.window=="sub" and st.screen=="Civilisation" then renderScreen(true) end
+			end
 			return
 		elseif s.phase == "coins" then
 			if st.profile then
@@ -756,6 +916,7 @@ function M.start()
 		st.busy = BUSY[s.phase] == true
 		st.fight = s.phase == "tension"
 		if st.busy and not wasBusy then
+			showCapture(nil)
 			closeWindows()
 			ObserveCam.stop()
 			setSprint(false)
@@ -767,17 +928,18 @@ function M.start()
 			fightText.Text, fightText.TextColor3, fightStroke.Color = "Il examine l'appât…", T.White, T.CardStroke
 		elseif st.fight then
 			local left = ("%d s"):format(math.ceil(math.max(0, s.left or 0)))
-			local text, color = "Combat • " .. left, T.White
+			timerLabel.Text = left
+			local text, color = "Combat", T.White
 			if s.surge then
 				text, color = "Il accélère ! Relâche", T.Red
 			elseif s.surgeWarn then
 				text, color = "Attention : relâche maintenant", T.Orange
 			elseif s.stage == "resist" then
-				text = "Résistance • " .. left
+				text = "Résistance"
 			elseif s.stage == "tired" then
-				text, color = "Fatigué • " .. left .. " • remonte vite !", T.Green
+				text, color = "Fatigué • remonte vite !", T.Green
 			end
-			if not s.surge and not s.surgeWarn and s.clean and (s.zone or 0) >= 0.7 then text, color = "Prise parfaite en vue • " .. left, T.Turq end
+			if not s.surge and not s.surgeWarn and s.clean and (s.zone or 0) >= 0.7 then text, color = "Prise parfaite en vue", T.Turq end
 			fightText.Text, fightText.TextColor3, fightStroke.Color = text, color, color == T.White and T.CardStroke or color
 			needle.Position = UDim2.fromScale(math.clamp(s.tension or 0, 0, 1), 0.5)
 			needle.BackgroundColor3 = s.warn and T.Red or T.White
@@ -793,7 +955,7 @@ function M.start()
 	-- ===== Clavier et manette =====
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonX then
-			if not st.busy then setSprint(true) end
+			if not st.busy and not st.window then setSprint(true) end
 		end
 		if input.KeyCode == Enum.KeyCode.ButtonB and st.window then
 			closeWindows()
@@ -858,9 +1020,11 @@ function M.start()
 		locSub.Text = table.concat(parts, " • ")
 		-- boussole (avec destination)
 		local d = st.destination
-		compass.Visible = d ~= nil
+		compass.Visible = true
+		for _, m in pairs(marks) do placeOnCompass(m.ui, m.angle, heading) end
+		destMark.Visible = false
+		homeMark.Visible = false
 		if d then
-			for _, m in pairs(marks) do placeOnCompass(m.ui, m.angle, heading) end
 			placeOnCompass(destMark, bearing(d.pos - pos), heading)
 			local home = plotPos()
 			if home then placeOnCompass(homeMark, bearing(home - pos), heading) else homeMark.Visible = false end
@@ -870,14 +1034,13 @@ function M.start()
 			end
 		end
 		-- indication de peche
-		hint.Position = UDim2.new(0.5, 0, 0, d and 90 or 64)
+		fishButton.Visible = regionId ~= nil
+		aimDot.Visible = regionId ~= nil and st.window == nil and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		if regionId then
 			local ri = regionInfo(regionId)
-			hint.Visible = true
+			hint.Visible = ri ~= nil and not ri.CanFish
 			if ri and not ri.CanFish then
 				hintText.Text, hintText.TextColor3 = "Pêche verrouillée ici : " .. ri.Conditions, Color3.fromRGB(255, 170, 160)
-			else
-				hintText.Text, hintText.TextColor3 = "Touche un humain sur le rivage pour lancer l'appât", T.Turq
 			end
 		else
 			hint.Visible = false
@@ -886,7 +1049,7 @@ function M.start()
 		local stam, mx = player:GetAttribute("Stamina"), player:GetAttribute("StaminaMax")
 		if stam and mx and mx > 0 then
 			staminaFill.Visible = stam < mx - 0.5
-			staminaFill.Size = UDim2.new(math.clamp(stam / mx, 0, 1), -16, 0, 4)
+			staminaFill.Size = UDim2.new(math.clamp(stam / mx, 0, 1) * 0.69, 0, 0, 5)
 			staminaFill.BackgroundColor3 = stam < mx * 0.25 and T.Red or T.Turq
 		end
 		-- point sur la carte

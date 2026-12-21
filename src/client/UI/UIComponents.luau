@@ -46,6 +46,49 @@ function C.icon(parent, name, props)
 	return img
 end
 
+-- Silhouette humaine blocky originale, sans image distante.
+function C.silhouette(parent, size, pos)
+	local holder = new("Frame", { Name = "Silhouette", BackgroundTransparency = 1, Size = size,
+		Position = pos, AnchorPoint = Vector2.new(0, 0.5) }, parent)
+	local tint = Color3.fromRGB(5, 31, 48)
+	for _, shape in ipairs({
+		{ 0.33, 0.03, 0.34, 0.28 }, { 0.27, 0.34, 0.46, 0.36 },
+		{ 0.09, 0.36, 0.15, 0.39 }, { 0.76, 0.36, 0.15, 0.39 },
+		{ 0.29, 0.72, 0.18, 0.26 }, { 0.53, 0.72, 0.18, 0.26 },
+	}) do
+		local part = new("Frame", { BackgroundColor3 = tint, BorderSizePixel = 0,
+			Position = UDim2.fromScale(shape[1], shape[2]), Size = UDim2.fromScale(shape[3], shape[4]) }, holder)
+		C.corner(part, 3)
+	end
+	return holder
+end
+
+function C.gear(parent)
+	local gear = new("Frame", { Name = "Gear", BackgroundTransparency = 1, Size = UDim2.fromScale(0.62, 0.62),
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, parent)
+	for i = 0, 3 do
+		local tooth = new("Frame", { Size = UDim2.fromScale(0.32, 1), Position = UDim2.fromScale(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5), Rotation = i * 45, BackgroundColor3 = T.White, BorderSizePixel = 0 }, gear)
+		C.corner(tooth, 3)
+	end
+	local disc = new("Frame", { Size = UDim2.fromScale(0.73, 0.73), Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = T.White, BorderSizePixel = 0 }, gear)
+	C.corner(disc)
+	local hole = new("Frame", { Size = UDim2.fromScale(0.3, 0.3), Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = T.Navy, BorderSizePixel = 0 }, gear)
+	C.corner(hole)
+	return gear
+end
+
+function C.meter(parent, progress, size, pos, color)
+	local rail = new("Frame", { BackgroundColor3 = T.Tab, BorderSizePixel = 0, Size = size, Position = pos }, parent)
+	C.corner(rail, 5)
+	local fill = new("Frame", { BackgroundColor3 = color or T.Turq, BorderSizePixel = 0,
+		Size = UDim2.fromScale(math.clamp(progress, 0, 1), 1) }, rail)
+	C.corner(fill, 5)
+	return rail, fill
+end
+
 C.Styles = {
 	yellow = { bg = T.Yellow, lip = Color3.fromRGB(196, 138, 30), fg = T.TextDark },
 	turq = { bg = T.Turq, lip = Color3.fromRGB(28, 160, 152), fg = T.TextDark },
@@ -113,7 +156,10 @@ function C.window(parent, o)
 	C.corner(shadow, T.R.Panel)
 	local panel = new("Frame", { Name = "Panel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.Navy, Active = true }, box)
 	C.corner(panel, T.R.Panel)
-	C.stroke(panel, T.Turq, 2.5, 0.25)
+	C.stroke(panel, T.CardStroke, 3, 0)
+	local topAccent = new("Frame", { Size = UDim2.fromOffset(76, 5), Position = UDim2.fromOffset(24, 0),
+		BackgroundColor3 = T.Turq, BorderSizePixel = 0 }, panel)
+	C.corner(topAccent, 3)
 	local x = 22
 	local back
 	if o.onBack then
@@ -172,12 +218,16 @@ C.nextOrder = nextOrder
 -- o = { icon, title, sub, height, actions = { { text, style, fn, lock } }, actionWidth }
 function C.row(list, o)
 	local h = o.height or 66
-	local f = new("Frame", { Name = "Row", Size = UDim2.new(1, -8, 0, h), BackgroundColor3 = T.Card, LayoutOrder = nextOrder(list) }, list)
+	local f = new("Frame", { Name = "Row", Size = UDim2.new(1, -8, 0, h + (o.progress and 13 or 0)), BackgroundColor3 = T.Card, LayoutOrder = nextOrder(list) }, list)
 	C.corner(f, T.R.Card)
 	C.stroke(f, T.CardStroke, 1.5, 0.2)
 	local left = 14
 	if o.icon then
-		C.icon(f, o.icon, { Size = UDim2.fromOffset(46, 46), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0) })
+		local tile = new("Frame", { BackgroundColor3 = T.Navy, Size = UDim2.fromOffset(46, 46),
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0) }, f)
+		C.corner(tile, 12)
+		C.stroke(tile, o.rarityColor or o.previewTint or T.CardStroke, 2, 0.25)
+		C.icon(tile, o.icon, { Size = UDim2.fromScale(0.88, 0.88), Position = UDim2.fromScale(0.06, 0.06) })
 		left = 70
 	end
 	local actions = o.actions or {}
@@ -187,12 +237,16 @@ function C.row(list, o)
 	if o.sub then
 		C.text(f, { Name = "Sub", Text = o.sub, TextSize = 13, TextColor3 = T.Muted, Position = UDim2.fromOffset(left, 34), Size = UDim2.new(1, -(left + used), 0, h - 40) })
 	end
+	if o.progress then
+		C.meter(f, o.progress, UDim2.new(1, -(left + used), 0, 5), UDim2.fromOffset(left, h + 1), T.Yellow)
+	end
 	for i, a in ipairs(actions) do
 		local k = #actions - i -- le dernier bouton est le plus a droite
 		local _, hit = C.button(f, {
 			text = a.text, style = a.style, textSize = 16, size = UDim2.fromOffset(aw, 38), anchor = Vector2.new(1, 0.5),
 			pos = UDim2.new(1, -12 - k * (aw + 8), 0.5, -2), onClick = a.fn,
 		})
+		C.stroke(hit, T.CardStroke, 1.5, 0.25)
 		if a.lock then
 			hit.Label.Position, hit.Label.Size = UDim2.fromOffset(30, 3), UDim2.new(1, -36, 1, -6)
 			C.icon(hit, "Cadenas", { Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0) })
@@ -218,6 +272,27 @@ function C.grid(list, columns, cellHeight)
 	return g
 end
 
+function C.statStrip(list, entries, columns)
+	local cols = math.min(columns or #entries, #entries)
+	local rows = math.ceil(#entries / cols)
+	local group = new("Frame", { Name = "ResourceStrip", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, rows * 60 + (rows - 1) * 8),
+		LayoutOrder = nextOrder(list) }, list)
+	new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -8 * (cols - 1) / cols - 3, 0, 60),
+		CellPadding = UDim2.fromOffset(8, 8), FillDirectionMaxCells = cols, SortOrder = Enum.SortOrder.LayoutOrder }, group)
+	for index, item in ipairs(entries) do
+		local tile = new("Frame", { Name = item.name,
+			BackgroundColor3 = T.Card, LayoutOrder = index, BorderSizePixel = 0 }, group)
+		C.corner(tile, 12)
+		C.stroke(tile, T.CardStroke, 1.5)
+		C.icon(tile, item.icon, { Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(6, 8) })
+		C.text(tile, { Text = item.name, TextSize = 12, Position = UDim2.fromOffset(38, 5), Size = UDim2.new(1, -42, 0, 16), TextColor3 = T.Muted })
+		C.text(tile, { Text = tostring(item.value), TextSize = 20, FontFace = T.FontHeavy,
+			Position = UDim2.fromOffset(38, 22), Size = UDim2.new(1, -42, 0, 23), TextColor3 = item.color or T.White })
+		C.text(tile, { Text = item.detail or "", TextSize = 11, Position = UDim2.fromOffset(8, 45),
+			Size = UDim2.new(1, -16, 0, 13), TextColor3 = T.Turq })
+	end
+end
+
 -- Carte cliquable : icone a gauche, titre, sous-titre
 function C.card(parent, o)
 	local holder, hit = C.button(parent, { style = "card", radius = T.R.Card, order = o.order, onClick = o.onClick, name = o.name })
@@ -227,7 +302,12 @@ function C.card(parent, o)
 	hit.SelectionGained:Connect(function() if not o.strokeColor then stroke.Color = T.Turq end end)
 	hit.SelectionLost:Connect(function() if not o.strokeColor then stroke.Color = T.CardStroke end end)
 	local iconSize = o.iconSize or 62
-	C.icon(hit, o.icon, { Size = UDim2.fromOffset(iconSize, iconSize), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), ImageTransparency = o.dim and 0.35 or 0 })
+	if o.silhouette then
+		C.silhouette(hit, UDim2.fromOffset(iconSize, iconSize), UDim2.new(0, 12, 0.5, 0))
+	else
+		C.icon(hit, o.icon, { Size = UDim2.fromOffset(iconSize, iconSize), AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 12, 0.5, 0), ImageTransparency = o.dim and 0.35 or 0 })
+	end
 	local x = iconSize + 24
 	C.text(hit, { Name = "Title", Text = o.title or "", TextSize = 17, FontFace = T.FontHeavy, Position = UDim2.new(0, x, 0.5, -30), Size = UDim2.new(1, -x - 8, 0, 22) })
 	if o.sub then

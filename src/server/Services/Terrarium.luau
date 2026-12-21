@@ -9,7 +9,7 @@ Terrarium.Data = Data
 
 local SHAPES = { Block = "Part", Ball = "Part", Cylinder = "Part", Wedge = "WedgePart" }
 local PART_TYPE = { Block = Enum.PartType.Block, Ball = Enum.PartType.Ball, Cylinder = Enum.PartType.Cylinder }
-local TERRAIN_MAT = { G = Enum.Material.Grass, S = Enum.Material.Sand, R = Enum.Material.Rock }
+
 
 local function cframeOf(p, origin)
 	local r, pos = p.Rot, p.Pos
@@ -42,7 +42,7 @@ function Terrarium.build(parent, i, c)
 		end
 		if p.Name == "Dome" then
 			part.Name = "Terrarium" .. i -- nom historique (ambiance, recherches par nom)
-			part.Reflectance = 0.04
+			part.Reflectance = 0
 			dome = part
 		end
 		part.Parent = model
@@ -56,15 +56,6 @@ function Terrarium.terrain(terrain, c)
 	terrain:FillBall(c + Vector3.new(0, 4, 0), Data.Radius - 1, Enum.Material.Air)
 	for _, h in ipairs(Data.Hills or {}) do -- collines (calottes de sphere sous le sol)
 		terrain:FillBall(c + Vector3.new(h[1], h[2], h[3]), h[4], Enum.Material.Grass)
-	end
-	local step = Data.Relief.Step
-	for k, cell in ipairs(Data.Relief.Cells) do
-		local h = cell[3]
-		local bottom = -2
-		if h > bottom + 0.5 then
-			terrain:FillBlock(CFrame.new(c.X + cell[1], c.Y + (bottom + h) / 2, c.Z + cell[2]), Vector3.new(step, h - bottom, step), TERRAIN_MAT[cell[4]] or Enum.Material.Grass)
-		end
-		if k % 120 == 0 then task.wait() end
 	end
 end
 
