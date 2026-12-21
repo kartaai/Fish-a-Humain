@@ -15,27 +15,6 @@ Branche de travail locale `p01-rebase` (commits locaux, rien de poussé depuis P
 - Visiter la ville des autres joueurs ; test multijoueur à 12 ; vérification mobile.
 - Publier la place (permet l’envoi de vrais MeshParts, d’animations et du DataStore). Décision de l’équipe.
 
-## Carte du code
-| Sujet | Fichier |
-|---|---|
-| Serveur : sessions, pêche, capture, commandes de test | src/server/Main.server.luau |
-| Ville : places, maisons V3, bâtiments, revenus, rendu | src/server/Services/City.luau |
-| Terrarium (Parts, terrain, sas) | src/server/Services/Terrarium.luau ← src/shared/TerrariumData.luau (généré) |
-| Maisons et canne (kit commun) | src/shared/ModelKit.luau ← src/shared/HouseModels.luau (généré) |
-| Poisson du joueur et canne | src/server/Services/FishModel.luau, client/FishAnim.client.luau |
-| Océan, décor, récifs, particules | src/server/Services/Ambiance.luau, StartIsland.luau, IleData.luau |
-| Civilisation (âges, technologies, événements) | src/server/Services/Civilization.luau, shared/CivCatalog.luau |
-| Règles de pêche, difficulté | src/server/Services/FishingRules.luau, shared/FishingCatalog.luau |
-| Humains, PNJ | HumanFactory.luau, NpcFactory.luau |
-| Profil, sauvegardes (DataStore) | src/server/Services/ProfileStore.luau |
-| Progression, exploration | Progression.luau, Exploration.luau, shared/Biomes.luau |
-| Configuration (océan, parcelles, métiers, appâts) | src/shared/Config.luau |
-| Catalogue (quartiers, bâtiments, décors, places) | src/shared/Catalog.luau |
-| Interface | src/client/UI/* (UIManager, UIScreens…), Interface.client.luau |
-| Caméra d’observation et entrée du sas | src/client/UI/ObserveCam.luau, UIManager.luau (bloc « sas ») |
-| LOD des maisons | src/client/CityLOD.client.luau |
-| Générateurs Blender | sources/terrarium/*.py, sources/maisons/build_maisons.py |
-
 ## Tests
 Crochet Studio uniquement : `ServerStorage.FAHTest` (BindableFunction, commandes `coins`, `catch <Job>`, `reload`, `xp`, `give`, `res`, `event`, `civ`, `age`, `work`, `legacy`). Bot client : tests/p01_bot.client.luau. Aucun test automatisé hors Studio ; `bash scripts/verifier.sh` vérifie seulement le build et le diff.
 
