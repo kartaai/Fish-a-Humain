@@ -11,7 +11,22 @@ end
 function S.preview(f)
 	return {Region=f.Region or "Start",Job=f.Job,FirstName=f.FirstName,SkinId=f.SkinId,Mutation=f.Mutation,Rarity=f.Rarity}
 end
+-- 24 variantes : region x metier. Found retient chaque couple rarete|mutation deja capture dans ce biome.
+function S.variant(p,f,mult)
+	p.Variants=p.Variants or {}
+	local region=f.Region or "Start"
+	local k=region.."|"..f.Job
+	local v=p.Variants[k]
+	if not v then v={Count=0,Date=f.CaughtAt,Found={}} p.Variants[k]=v end
+	v.Count+=1
+	if not v.Best or (mult or 0)>v.Best.Mult then v.Best=S.preview(f) v.Best.Region,v.Best.Mult=region,mult or 0 end
+	if M.ById[f.Mutation] then
+		local pair=f.Rarity.."|"..f.Mutation
+		v.Found[pair]=(v.Found[pair] or 0)+1
+	end
+end
 function S.record(p,f,mult)
+	S.variant(p,f,mult)
 	local k=S.key(f)
 	local record=p.Records[f.Job]
 	if not record or mult>record.Mult then

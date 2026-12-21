@@ -5,15 +5,6 @@ local portrait=require(script.Parent.HumanViewport)
 local R=require(game.ReplicatedStorage.FishAHuman.RarityCatalog)
 local tween=game:GetService("TweenService")
 local M={}
-local function chime(parent,n)
-	for i,pitch in ipairs(n>=6 and {1,1.26,1.5,2} or {1,1.33}) do
-		task.delay(.11*(i-1),function()
-			if not parent.Parent then return end
-			local sound=C.new("Sound",{Name="Perle",SoundId="rbxasset://sounds/electronicpingshort.wav",Volume=.19,PlaybackSpeed=(.67+n*.067)*pitch},parent)
-			task.defer(function() if parent.Parent then sound:Play() end end)
-		end)
-	end
-end
 function M.create(parent)
 	local card
 	local function clear()
@@ -57,7 +48,6 @@ function M.create(parent)
 			if card~=box then return end
 			title.Text=rank.Label
 			hit.Label.Text="Fermer"
-			chime(box,n)
 			if not P.particles or P.reduced then return end
 			for i=1,math.min(8+n+(d.isNew and 5 or 0),6+(P.fx or 2)*4) do
 				local a=i*2.4

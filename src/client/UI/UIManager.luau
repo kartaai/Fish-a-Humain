@@ -19,6 +19,10 @@ local ObserveCam = require(script.Parent.ObserveCam)
 local Preferences=require(script.Parent.Preferences)
 local Markers = require(script.Parent.WorldMarkers)
 local Album=require(script.Parent.Collection)
+local Atlas=require(shared:WaitForChild("Atlas"))
+local Explorer=require(script.Parent.Explorer)
+local arrival=require(script.Parent.Arrival)
+local Sfx=require(script.Parent.Sfx)
 local CaptureToast = require(script.Parent.CaptureToast)
 
 local M = {}
@@ -335,6 +339,7 @@ function M.start()
 	local windows = {}
 	local function show(name)
 		setSprint(false)
+		if st.window ~= name then Sfx.play("open") end
 		for n, w in pairs(windows) do
 			if n ~= name and w.box.Visible then w.box.Visible = false end
 		end
@@ -349,6 +354,7 @@ function M.start()
 		task.defer(selectFirst, windows[name].box)
 	end
 	function closeWindows()
+		if st.window then Sfx.play("close") end
 		if st.window and windows[st.window] then A.close(windows[st.window].box, dim) end
 		st.window, st.screen = nil, nil
 		Markers.suspended = st.busy
@@ -489,6 +495,11 @@ function M.start()
 		if not p then return nil end
 		return r and math.floor(Vector3.new(p.X - r.Position.X, 0, p.Z - r.Position.Z).Magnitude) or 0
 	end
+	ui.track = function(label, pos)
+		st.destination = { id = "Site", label = label, pos = pos }
+		showToast("Destination : " .. label .. " (suis la boussole)")
+		closeWindows()
+	end
 	ui.setDestination = function(id)
 		local sp = Biomes.Regions[id].Spots[2]
 		st.destination = { id = id, label = Biomes.Regions[id].Label, pos = Vector3.new(sp.X, O.Surface, sp.Z) }
@@ -585,8 +596,50 @@ function M.start()
 	local function toMap(pos)
 		return UDim2.fromScale((pos.X - O.MinX) / W, (pos.Z - O.MinZ) / Hh)
 	end
-	local regionCells, plotCells = {}, {}
+	local regionCells, plotCells, siteCells = {}, {}, {}
 	local refreshMap
+	-- halos de biome, courants fleches et lieux remarquables
+	for _, id in ipairs(Biomes.Order) do
+		local r = Biomes.Regions[id]
+		for ring = 1, 3 do
+			local glow = new("Frame", { BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = toMap(r.Center), BackgroundColor3 = r.Color,
+				BackgroundTransparency = 0.93 - ring * 0.025, Size = UDim2.fromScale((r.Size.X + 330 - ring * 80) / W, (r.Size.Z + 330 - ring * 80) / Hh) }, sea)
+			C.corner(glow, 999)
+		end
+	end
+	local arrows = {}
+	local function drawRoutes()
+		local size = sea.AbsoluteSize
+		if size.X < 50 then return end
+		for _, a in ipairs(arrows) do a.line:Destroy() end
+		table.clear(arrows)
+		for _, route in ipairs(Atlas.routes) do
+			local a = Vector2.new((route[2].X - O.MinX) / W * size.X, (route[2].Z - O.MinZ) / Hh * size.Y)
+			local b = Vector2.new((route[3].X - O.MinX) / W * size.X, (route[3].Z - O.MinZ) / Hh * size.Y)
+			local d, mid = b - a, (a + b) / 2
+			local scale = root:FindFirstChildOfClass("UIScale")
+			local k = 1 / (scale and scale.Scale or 1)
+			local vertical = d.Magnitude < 6
+			local line = new("Frame", { Name = "Courant", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(mid.X / size.X, mid.Y / size.Y), Size = UDim2.fromOffset(vertical and 14 or d.Magnitude * k, vertical and 14 or 2),
+				Rotation = vertical and 0 or math.deg(math.atan2(d.Y, d.X)), BackgroundColor3 = T.Turq, BackgroundTransparency = vertical and 0.85 or 0.62, ZIndex = 2 }, sea)
+			if vertical then C.corner(line) C.stroke(line, T.Turq, 1.5, 0.3) end
+			local tip = C.text(line, { Text = vertical and (route[1] == "Vortex" and "@" or route[3].Y > route[2].Y and "▲" or "▼") or "»", TextSize = 16, TextColor3 = T.Turq, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(16, 16), ZIndex = 3 })
+			table.insert(arrows, { line = line, tip = tip, speed = route[5], still = vertical })
+		end
+	end
+	for i, site in ipairs(Atlas.sites) do
+		local cell = new("TextButton", { Name = "Site" .. i, Text = "?", TextSize = 12, FontFace = T.FontHeavy, TextColor3 = T.White, AutoButtonColor = false, Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = toMap(site.p), Rotation = 45, BackgroundColor3 = T.Card, BackgroundTransparency = 0.35, ZIndex = 4 }, sea)
+		C.corner(cell, 4)
+		cell.Activated:Connect(function() st.mapSelected = "site" .. i refreshMap() end)
+		siteCells[i] = { cell = cell, stroke = C.stroke(cell, T.CardStroke, 1.5) }
+	end
+	RunService.Heartbeat:Connect(function()
+		if st.window ~= "map" or Preferences.reduced then return end
+		local t = os.clock()
+		for _, a in ipairs(arrows) do
+			if not a.still then a.tip.Position = UDim2.fromScale((t * a.speed * 0.022) % 1, 0.5) end
+		end
+	end)
 	for _, id in ipairs(Biomes.Order) do
 		local r = Biomes.Regions[id]
 		local cell = new("TextButton", { Name = id, Text = "", AutoButtonColor = false, Size = UDim2.fromScale(r.Size.X / W, r.Size.Z / Hh), AnchorPoint = Vector2.new(0.5, 0.5), Position = toMap(r.Center), BackgroundColor3 = r.Color, ZIndex = 3 }, sea)
@@ -638,6 +691,29 @@ function M.start()
 		end
 		destHolder.Visible, travelHolder.Visible = false, false
 		local sel = st.mapSelected
+		local ex = st.profile and st.profile.explore
+		local foundSites = 0
+		for i, v in ipairs(siteCells) do
+			local known = ex and ex.Places and ex.Places[Atlas.sites[i].name]
+			if known then foundSites += 1 end
+			v.cell.BackgroundColor3 = known and T.Yellow or T.Card
+			v.cell.BackgroundTransparency = known and 0 or 0.45
+			v.cell.Text = known and "" or "?"
+			v.cell.Rotation = known and 45 or 0
+			v.stroke.Color = sel == "site" .. i and T.White or known and T.Orange or T.CardStroke
+			v.stroke.Thickness = sel == "site" .. i and 3 or 1.5
+		end
+		mapWin.info.Text = ("Lieux %d / %d   •   » courants   ◆ lieux   ● terrariums"):format(foundSites, #siteCells)
+		local siteIndex = type(sel) == "string" and tonumber(sel:match("^site(%d+)$"))
+		if siteIndex then
+			local site = Atlas.sites[siteIndex]
+			local known = ex and ex.Places and ex.Places[site.name]
+			I.apply(infoIcon, "Exploration")
+			infoTitle.Text = known and site.name or "Lieu inconnu"
+			infoText.Text = known and ("%s\nExploré le %s"):format(Biomes.Regions[site.region].Label, os.date("!%d/%m/%Y", known)) or "Quelque chose repose ici…\nNage jusqu'à ce point pour l'inscrire à ton carnet."
+			destHolder.Visible = true
+			return
+		end
 		if sel == "City" then
 			I.apply(infoIcon, "MaVille")
 			infoTitle.Text = "Ma ville"
@@ -663,7 +739,12 @@ function M.start()
 		end
 	end
 	destHolder.Hit.Activated:Connect(function()
-		if st.mapSelected == "City" then
+		local siteIndex = type(st.mapSelected) == "string" and tonumber(st.mapSelected:match("^site(%d+)$"))
+		if siteIndex then
+			local site = Atlas.sites[siteIndex]
+			local known = st.profile and st.profile.explore and st.profile.explore.Places[site.name]
+			st.destination = { id = "Site", label = known and site.name or "Lieu inconnu", pos = site.p }
+		elseif st.mapSelected == "City" then
 			st.destination = cityDestination()
 		elseif st.mapSelected then
 			local sp = Biomes.Regions[st.mapSelected].Spots[2]
@@ -679,6 +760,21 @@ function M.start()
 		if id then st.mapSelected = id end
 		refreshMap()
 		show("map")
+		task.defer(drawRoutes)
+	end
+
+	if RunService:IsStudio() then -- crochet de test : ouvrir un ecran sans cliquer
+		local me = game:GetService("Players").LocalPlayer
+		me:GetAttributeChangedSignal("FAHOpen"):Connect(function()
+			local v = me:GetAttribute("FAHOpen")
+			if type(v) ~= "string" then return end
+			local id, tab, extra = table.unpack(v:split("|"))
+			if id == "Close" then closeWindows() elseif id == "Map" then openMap(tab)
+			else
+				if tab == "Fiches" then Explorer.region = extra elseif tab == "Carnet" then Explorer.book = extra or "Animals" elseif tab == "Variantes" then Explorer.pick = extra and extra:gsub("/", "|") or nil end
+				openScreen(id, tab)
+			end
+		end)
 	end
 
 	-- ===== Observation de la ville =====
@@ -902,9 +998,14 @@ function M.start()
 			end
 			setCoins(s.coins)
 			return
+		elseif s.phase == "sight" then
+			Sfx.play(s.kind == "place" and "place" or "animal")
+			return
 		elseif s.phase == "region" then
 			local r = Biomes.Regions[s.id]
-			if r then
+			if r and Explorer.hasSheet(s.id) then
+				arrival(toastLayer, s.id, function(id) Explorer.region = id openScreen("Exploration", "Fiches") end)
+			elseif r then
 				local up = r.Label:upper():gsub("é", "É"):gsub("è", "È"):gsub("ê", "Ê"):gsub("à", "À"):gsub("ô", "Ô"):gsub("ç", "Ç")
 				showBanner(up)
 			end

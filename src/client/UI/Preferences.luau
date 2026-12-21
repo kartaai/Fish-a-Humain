@@ -2,7 +2,7 @@ local SoundService = game:GetService("SoundService")
 local Lighting = game:GetService("Lighting")
 local Markers = require(script.Parent.WorldMarkers)
 
-local P = { fx=2,reduced=false, sound = 1, music = 1, quality = 2, bubbles=true,camera=true, effective=2, motion=true, particles=true, lights=true, shadows=true, markers = true }
+local P = { fx=2,reduced=false, sound = 1, music = .7, ambience = .8, fishing = 1, interface = .8, fauna = .9, others = .6, soft = false, quality = 2, bubbles=true,camera=true, effective=2, motion=true, particles=true, lights=true, shadows=true, markers = true }
 local player=game.Players.LocalPlayer
 local originals = {}
 local groups
@@ -27,7 +27,7 @@ local function ensureGroups()
 	game.DescendantAdded:Connect(function(sound) if sound:IsA("Sound") then task.defer(route, sound) end end)
 end
 
-local keys={"fx","reduced","sound","music","quality","motion","particles","bubbles","shadows","lights","camera","markers"}
+local keys={"fx","reduced","sound","music","ambience","fishing","interface","fauna","others","soft","quality","motion","particles","bubbles","shadows","lights","camera","markers"}
 local pending,loaded=0,false
 local effects=setmetatable({},{__mode="k"})
 local function applyEffect(v)

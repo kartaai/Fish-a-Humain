@@ -1,5 +1,6 @@
 -- Fish a Human! · UIComponents : briques reutilisables (texte, icone, bouton, fenetre, onglets, ligne, carte, pastille).
 local T = require(script.Parent.UITheme)
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local I = require(script.Parent.UIIcons)
 local A = require(script.Parent.UIAnimations)
 
@@ -130,7 +131,7 @@ function C.button(parent, o)
 		})
 	end
 	A.button(holder, hit)
-	if o.onClick then hit.Activated:Connect(o.onClick) end
+	if o.onClick then hit.Activated:Connect(function(...) Sfx.play("tap") o.onClick(...) end) end
 	return holder, hit, label
 end
 

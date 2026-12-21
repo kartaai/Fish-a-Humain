@@ -8,6 +8,7 @@ local Catalog = require(shared:WaitForChild("Catalog"))
 local FC = require(shared:WaitForChild("FishingCatalog"))
 local CC = require(shared:WaitForChild("CivCatalog"))
 local Biomes = require(shared:WaitForChild("Biomes"))
+local Explorer = require(script.Parent:WaitForChild("Explorer"))
 local T = require(script.Parent.UITheme)
 local I = require(script.Parent.UIIcons)
 local Preferences = require(script.Parent.Preferences)
@@ -324,7 +325,7 @@ S.Boutique = {
 -- ===== EXPLORATION =====
 S.Exploration = {
 	title = "Exploration", icon = "Exploration",
-	tabs = function() return tabsOf({ "Biomes", "Carte", { key = "Voyages", label = "Voyages rapides" }, "Succès" }) end,
+	tabs = function() return tabsOf({ "Biomes", "Fiches", "Carnet", "Carte", { key = "Voyages", label = "Voyages" }, "Succès" }) end,
 	info = function(p)
 		local ex = p.explore
 		if not ex then return "" end
@@ -336,7 +337,9 @@ S.Exploration = {
 			ui.note("Chargement…")
 			return
 		end
-		if tab == "Biomes" then
+		if tab == "Fiches" then Explorer.sheet(p, ui)
+		elseif tab == "Carnet" then Explorer.journal(p, ui)
+		elseif tab == "Biomes" then
 			for i, ri in ipairs(ex.Regions) do
 				local r = Biomes.Regions[ri.Id]
 				local status = not ri.Discovered and "Non découverte" or (ri.CanFish and "Accessible" or color(H.Red, "Pêche verrouillée"))
@@ -348,6 +351,7 @@ S.Exploration = {
 				else
 					action = { text = "Voir la carte", style = "yellow", fn = function() ui.openMap(ri.Id) end }
 				end
+				local sheet = Explorer.hasSheet(ri.Id) and { text = "Fiche", style = "card", fn = function() Explorer.region = ri.Id ui.openScreen("Exploration", "Fiches") end } or nil
 				local objectives = {}
 				if ri.Discovered then
 					for _, o in ipairs(ri.Objectives) do
@@ -357,7 +361,7 @@ S.Exploration = {
 				ui.row({
 					icon = ri.Id == "Start" and "Plage" or "Carte", title = ri.Discovered and r.Label or "???", height = ri.Discovered and 74 or 66,
 					sub = ("Biome %02d • %s • %d %% • %s"):format(i, status, ri.Completion, ri.Conditions) .. (#objectives > 0 and ("\n" .. table.concat(objectives, " · ")) or ""),
-					actions = { action },
+					actionWidth = 128, actions = sheet and { sheet, action } or { action },
 				})
 			end
 		elseif tab == "Voyages" then
@@ -410,7 +414,7 @@ local function bestBait(def, sp)
 end
 S.HumanDex = {
 	title = "HumanDex", icon = "HumanDex",
-	tabs = function() return tabsOf({"Album","Vitrine","Records","Prestige","Régions"}) end,
+	tabs = function() return tabsOf({"Album","Variantes","Vitrine","Records","Prestige","Régions"}) end,
 	info = function(p)
 		local n=p.prestige.found
 		return ("%d / 384   •   %.2f %%"):format(n,n/3.84)
@@ -549,15 +553,19 @@ S.Parametres = {
 	info = function() return ({"Performance","Équilibré","Élevé","Ultra","Adaptatif"})[Preferences.quality].."  •  "..(Preferences.quality==5 and "Ajustement automatique" or "Qualité graphique") end,
 	render = function(tab, p, ui)
 		if tab == "Audio" then
-			for _, item in ipairs({ { "sound", "Effets sonores" }, { "music", "Musique" } }) do
+			for _, item in ipairs({ { "sound", "Volume général", "Tout le jeu" }, { "music", "Musique", "Thème et variations par biome" }, { "ambience", "Ambiance", "Eau, biomes et terrariums" }, { "fishing", "Pêche et nage", "Canne, combat, captures" },
+				{ "interface", "Interface", "Menus et récompenses" }, { "fauna", "Faune marine", "Baleines, dauphins, oiseaux" }, { "others", "Autres joueurs", "Leurs lignes et leurs prises" } }) do
 				local kind, name = item[1], item[2]
 				local value = Preferences[kind]
-				ui.row({ icon = "Poisson", title = name, sub = ("%d %%"):format(math.round(value * 100)), height = 72,
-					progress = value, actionWidth = 115, actions = {
-						{ text = "−", style = "card", fn = function() Preferences.setVolume(kind, value - 0.25) ui.redraw() end },
-						{ text = "+", style = "turq", fn = function() Preferences.setVolume(kind, value + 0.25) ui.redraw() end },
+				ui.row({ icon = "Poisson", title = name, sub = value <= 0.01 and "Coupé" or ("%d %%  •  %s"):format(math.round(value * 100), item[3]), height = 58,
+					progress = value, actionWidth = 62, actions = {
+						{ text = value <= 0.01 and "Oui" or "Non", style = value <= 0.01 and "yellow" or "card", fn = function() Preferences.setVolume(kind, value <= 0.01 and 0.8 or 0) ui.redraw() end },
+						{ text = "−", style = "card", fn = function() Preferences.setVolume(kind, value - 0.1) ui.redraw() end },
+						{ text = "+", style = "turq", fn = function() Preferences.setVolume(kind, value + 0.1) ui.redraw() end },
 					} })
 			end
+			ui.row({ icon = "Observer", title = "Réduire les sons intenses", sub = "Impacts et révélations adoucis", height = 58, actionWidth = 105, actions = { { text = Preferences.soft and "Oui" or "Non", style = Preferences.soft and "turq" or "grey",
+				fn = function() Preferences.set("soft", not Preferences.soft) ui.redraw() end } } })
 		elseif tab=="Qualité" then
 			for i,v in ipairs({
 				{"Performance","Priorité à la fluidité • détails proches"},

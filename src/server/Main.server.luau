@@ -917,6 +917,17 @@ function handlers.collect(player,s,arg)
 	else return end
 	refresh(player)
 end
+function handlers.sight(player,s,arg)
+	if type(arg)~="table" or os.clock()-(s.lastSight or 0)<.7 then return end
+	s.lastSight=os.clock()
+	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local lines,name=Exploration.sight(s.profile,arg.kind,arg.id,root.Position)
+	if not lines then return end
+	StateRemote:FireClient(player,{phase="sight",kind=arg.kind,id=arg.id,name=name})
+	msgSeq(player,lines)
+	refresh(player)
+end
 function handlers.album(player,s,uid)
 	local target=player
 	if uid~=nil then
@@ -926,7 +937,7 @@ function handlers.album(player,s,uid)
 	local other=target and sessions[target]
 	local p=other and other.profile
 	if not p or (target~=player and not p.Public) then return msg(player,"Collection privée ou indisponible.") end
-	StateRemote:FireClient(player,{phase="album",uid=target.UserId,name=target.DisplayName,entries=p.Collection,
+	StateRemote:FireClient(player,{phase="album",uid=target.UserId,name=target.DisplayName,entries=p.Collection,variants=p.Variants,
 		stats=Prestige.stats(p),board=Prestige.ranking(sessions,player)})
 end
 function handlers.release(player, s, id)
@@ -1116,7 +1127,8 @@ prefRemote.OnServerEvent:Connect(function(player,prefs)
 	for _,k in ipairs({"reduced","particles","motion","bubbles","shadows","lights","camera","markers"}) do
 		if type(prefs[k])=="boolean" then clean[k]=prefs[k] end
 	end
-	for _,k in ipairs({"quality","fx","sound","music"}) do
+	if type(prefs.soft)=="boolean" then clean.soft=prefs.soft end
+	for _,k in ipairs({"quality","fx","sound","music","ambience","fishing","interface","fauna","others"}) do
 		local x=prefs[k]
 		if type(x)=="number" and x==x then clean[k]=(k=="quality" or k=="fx") and math.clamp(math.round(x),1,k=="fx" and 4 or 5) or math.clamp(x,0,1) end
 	end

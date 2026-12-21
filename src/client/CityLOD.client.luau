@@ -434,6 +434,7 @@ game.RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 end)
+require(script.Parent.Soundscape).zones=zones -- habitants audibles
 local blank={age=1,homes={},levels={},decor={}}
 while task.wait(.32) do
 	local eye=workspace.CurrentCamera.CFrame.Position

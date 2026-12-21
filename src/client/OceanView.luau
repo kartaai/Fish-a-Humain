@@ -150,5 +150,6 @@ function O.start()
  task.spawn(load)
  task.spawn(require(script.Parent.Shoals),O)
  task.spawn(require(script.Parent.Skylife),O)
+ task.spawn(require(script.Parent.Sightings),O)
 end
 return O

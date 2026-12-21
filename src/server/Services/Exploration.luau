@@ -277,6 +277,37 @@ function Exploration.discover(profile, regionId)
 	return out
 end
 
+-- Carnet : premiere observation d'un animal ou d'un lieu. Position du poisson verifiee ici, cote serveur.
+local JOURNAL={
+	Animals={{4,{Soothing=1}},{8,{Golden=2}},{12,{Rainbow=1}},{16,{Golden=3}},{20,{Magnet=1}},{24,{Rainbow=3,Magnet=1}}},
+	Places={{3,{Soothing=1}},{7,{Golden=2}},{12,{Magnet=1}},{18,{Rainbow=2}},{24,{Golden=4}},{30,{Rainbow=3,Magnet=2}}},
+}
+local Atlas=require(shared:WaitForChild("Atlas"))
+local function count(t) local n=0 for _ in pairs(t) do n+=1 end return n end
+function Exploration.sight(profile,kind,index,pos)
+	local e=profile.Explore
+	if type(index)~="number" or index%1~=0 then return nil end
+	local name,book,xp
+	if kind=="place" then
+		local site=Atlas.sites[index]
+		if not site or (site.p-pos).Magnitude>(site.r or 18)*site.s+46 then return nil end
+		name,book,xp=site.name,e.Places,30
+	elseif kind=="animal" then
+		if not Atlas.animals[index] or not Atlas.lives(index,pos) then return nil end
+		name,book,xp=Atlas.animals[index],e.Animals,18
+	else return nil end
+	local key=kind=="place" and name or tostring(index)
+	if book[key] then return nil end
+	book[key]=os.time()
+	local out={(kind=="place" and "Lieu découvert : " or "Nouvelle espèce : ")..name.."  •  +"..xp.." XP d’exploration"}
+	Exploration.addXP(profile,xp,out)
+	local n=count(book)
+	for _,step in ipairs(JOURNAL[kind=="place" and "Places" or "Animals"]) do
+		if step[1]==n then table.insert(out,"Carnet : "..n.." pages remplies !") giveItems(profile,step[2],out) end
+	end
+	return out,name
+end
+
 -- Apres une capture : statistiques de region, HumanDex, objectifs, secret, succes
 function Exploration.onCapture(profile, regionId, fiche, mult, perfect)
 	local out = {}
@@ -352,7 +383,7 @@ function Exploration.summary(profile)
 		table.insert(regions, {
 			Id = id, Discovered = e.Discovered[id] ~= nil, CanFish = ok, Why = why, CanTravel = travel == true,
 			Conditions = Exploration.conditionsText(id), Completion = math.floor(n / total * 100), Objectives = objectives,
-			Captures = st.Captures, Best=st.Best,
+			Captures = st.Captures, Best=st.Best, Jobs=st.Jobs,
 		})
 	end
 	local achievements = {}

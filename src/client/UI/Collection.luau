@@ -8,7 +8,10 @@ local I=require(script.Parent.UIIcons)
 local C=require(script.Parent.UIComponents)
 local portrait=require(script.Parent.HumanViewport)
 local me=game.Players.LocalPlayer
-local page,job,rank,mutation=1,0,0,0
+local Explorer=require(script.Parent.Explorer)
+local Atlas=require(shared.Atlas)
+local Biomes=require(shared.Biomes)
+local page,job,rank,mutation,biome=1,0,0,0,0
 local view,selected,album,held
 local D={}
 function D.request(ui,uid)
@@ -73,6 +76,7 @@ function D.render(tab,p,ui)
 		ui.row({title="Collection",sub="En attente du serveur",actions={{text="Charger",fn=function() D.request(ui) end}}})
 		return
 	end
+	if tab=="Variantes" then return Explorer.variants(album,ui) end
 	if selected then show(ui,selected,selected.Mult and ("Record   ×%.2f"):format(selected.Mult) or
 		(("%s  •  %d capture(s)"):format(selected.Date and os.date("!%d/%m/%Y",selected.Date) or "Date inconnue",selected.Count)),false) return end
 	if album.uid~=me.UserId then
@@ -86,9 +90,9 @@ function D.render(tab,p,ui)
 		end
 		return
 	end
-	local options={job>0 and cfg.Jobs[cfg.JobOrder[job]].Label or "Métier",rank>0 and R.List[rank].Label or "Rareté",mutation>0 and M.List[mutation].Label or "Mutation","Réinitialiser"}
-	ui.chips({1,2,3,4},function(i) return options[i] end,function(i) return ({job,rank,mutation,0})[i]>0 end,function(i)
-		if i==1 then job=(job+1)%7 elseif i==2 then rank=(rank+1)%9 elseif i==3 then mutation=(mutation+1)%9 else job,rank,mutation=0,0,0 end
+	local options={biome>0 and Biomes.Regions[Atlas.order[biome]].Short or "Biome",job>0 and cfg.Jobs[cfg.JobOrder[job]].Label or "Métier",rank>0 and R.List[rank].Label or "Rareté",mutation>0 and M.List[mutation].Label or "Mutation","Réinitialiser"}
+	ui.chips({1,2,3,4,5},function(i) return options[i] end,function(i) return ({biome,job,rank,mutation,0})[i]>0 end,function(i)
+		if i==1 then biome=(biome+1)%5 elseif i==2 then job=(job+1)%7 elseif i==3 then rank=(rank+1)%9 elseif i==4 then mutation=(mutation+1)%9 else biome,job,rank,mutation=0,0,0,0 end
 		page=1 ui.top()
 	end)
 	local rows={}
@@ -98,7 +102,14 @@ function D.render(tab,p,ui)
 			if rank~=0 and rank~=i then continue end
 			for n,m in ipairs(M.List) do
 				if mutation==0 or mutation==n then
-					local f=album.entries[j.."|"..r.Id.."|"..m.Id]
+					local f=biome==0 and album.entries[j.."|"..r.Id.."|"..m.Id]
+					if biome>0 then
+						local id=Atlas.order[biome]
+						local v=(album.variants or {})[id.."|"..j]
+						local n2=v and v.Found[r.Id.."|"..m.Id]
+						f=n2 and {Job=j,Region=id,Rarity=r.Id,Mutation=m.Id,SkinId=v.Best and v.Best.SkinId,FirstName=v.Best and v.Best.FirstName,Count=n2,Date=v.Date} or nil
+					end
+					f=f or nil
 					table.insert(rows,{j,r,m,f})
 				end
 			end

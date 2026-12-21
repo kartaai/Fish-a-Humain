@@ -1,12 +1,12 @@
 local V,C,R=Vector3.new,CFrame.new,CFrame.Angles
 local sin,cos=math.sin,math.cos
-local habitats={Start={0,1,2,3,4,7,8,11,6,9,10,17,17,18,15},Ice={2,13,6,2,13,11,16,16},Jungle={1,3,4,5,7,8,9,4,0,17,15,18},Metropolis={2,5,6,6,9,10,14,14,14}}
 local size={.74,.81,.56,.64,1.58,1.88,.97,.8,.91,1.1,2.65,2.11,7,1.37,2.3,1.15,2.1,.98,1.05}
 local school={[0]=2,[1]=2,[2]=4,[3]=2,[17]=3}
 local tail={[14]=1.9,[15]=3.15,[16]=2.05,[17]=1.5,[18]=1.25}
 local flat={[11]=true,[12]=true,[13]=true,[16]=true} -- nageoire caudale horizontale
 return function(O)
  local A,P=O.A,O.P
+ local habitats=A.habitats
  local pods={}
  local rng=Random.new(1747)
  local function pod(k,p,travel)

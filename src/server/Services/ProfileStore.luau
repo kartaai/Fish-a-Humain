@@ -9,7 +9,7 @@ local Progression = require(script.Parent:WaitForChild("Progression"))
 local Exploration = require(script.Parent:WaitForChild("Exploration"))
 
 local ProfileStore = {}
-ProfileStore.Version = 6
+ProfileStore.Version = 7
 ProfileStore.LockSeconds = 120
 local STORE_NAME = RunService:IsStudio() and "FAH_Profiles_Test" or "FAH_Profiles_v1" -- donnees de test isolees
 local serverId = game.JobId ~= "" and game.JobId or ("studio-" .. HttpService:GenerateGUID(false))
@@ -34,7 +34,7 @@ ProfileStore.Mode = mode
 function ProfileStore.newProfile()
 	return {
 		Version = ProfileStore.Version,
-		Collection={}, Records={}, Showcase={}, Public=false, Announce=true,
+		Collection={}, Variants={}, Records={}, Showcase={}, Public=false, Announce=true,
 		Coins = 0,
 		Humans = {}, -- [Id] = fiche
 		Slots = {}, -- [index] = Id (place occupee dans la ville)
@@ -173,6 +173,21 @@ local function migrate(p)
 			end
 		end
 		p.Version=6
+	end
+	if p.Version<7 then
+		-- Variantes par biome reconstruites depuis les habitants presents et les fiches de l'album
+		local Prestige=require(script.Parent.PrestigeService)
+		local Factory=require(script.Parent.HumanFactory)
+		p.Variants={}
+		for _,f in pairs(p.Humans or {}) do
+			if f.Job and f.Rarity and f.Mutation then Prestige.variant(p,f,Factory.multiplier(f)) end
+		end
+		for _,f in pairs(p.Collection or {}) do
+			local k=(f.Region or "Start").."|"..f.Job
+			local v=p.Variants[k]
+			if not v or not v.Found[f.Rarity.."|"..f.Mutation] then Prestige.variant(p,f,Factory.multiplier(f)) end
+		end
+		p.Version=7
 	end
 	for k, v in pairs(fresh) do
 		if p[k] == nil then p[k] = v end
