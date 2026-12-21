@@ -282,10 +282,7 @@ function Ambiance.build(world, plots, R, glasses, O, regions)
 		return not nearPlot(p, margin) and not inRegion(p, margin)
 	end
 
-	for i, c in ipairs(plots) do
-		Ambiance.terrarium(root, i, c, R, glasses[i])
-		if i % 3 == 0 then task.wait() end
-	end
+	-- P5.3 : l'habillage des terrariums vient du modele Blender (Services/Terrarium)
 
 	-- 1) Fond de sable vivant : le sol plat devient des dunes (Terrain), hors terrariums
 	local seabed = world:FindFirstChild("Seabed", true)

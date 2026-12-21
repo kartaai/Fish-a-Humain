@@ -178,22 +178,18 @@ function City.render(session)
 	local sign = block(static, "OwnerSign", Vector3.new(1, 1, 1), CFrame.new(c + Vector3.new(0, 30, 0)), Color3.new(1, 1, 1), 1)
 	label(sign, "Ville de " .. (session.ownerName or "?"), Vector3.new(0, 0, 0), Color3.fromRGB(255, 230, 120))
 
-	-- Quartiers : sol pour les debloques, fantome + prix pour les suivants
+	-- Quartiers (P5.3, secteurs du terrarium) : dalle sous chaque place debloquee, fantomes + prix pour le suivant
 	for d, def in ipairs(Catalog.Districts) do
-		local minV, maxV = Vector3.new(math.huge, 0, math.huge), Vector3.new(-math.huge, 0, -math.huge)
-		for _, p in ipairs(def.Slots) do
-			minV = Vector3.new(math.min(minV.X, p.X - def.House / 2 - 1), 0, math.min(minV.Z, p.Z - def.House / 2 - 1))
-			maxV = Vector3.new(math.max(maxV.X, p.X + def.House / 2 + 1), 0, math.max(maxV.Z, p.Z + def.House / 2 + 1))
-		end
-		local size = maxV - minV
-		local center = c + (minV + maxV) / 2
-		if d <= profile.Districts then
-			block(static, "District" .. d, Vector3.new(size.X, 0.4, size.Z), CFrame.new(center + Vector3.new(0, 0.2, 0)), d == 1 and Color3.fromRGB(120, 190, 100) or Color3.fromRGB(110, 175, 120))
-		else
-			local ghost = block(static, "Locked" .. d, Vector3.new(size.X, 0.3, size.Z), CFrame.new(center + Vector3.new(0, 0.15, 0)), Color3.fromRGB(200, 200, 220), 0.7)
-			if d == profile.Districts + 1 then
-				local price = City.districtPrice(profile)
-				label(ghost, def.Label .. " · " .. tostring(price) .. " coquillages", Vector3.new(0, 3, 0), Color3.fromRGB(200, 230, 255))
+		local open = d <= profile.Districts
+		if open or d == profile.Districts + 1 then
+			for k, p in ipairs(def.Slots) do
+				local tile = block(static, (open and "District" or "Locked") .. d .. "_" .. k, Vector3.new(def.House + 2, open and 0.4 or 0.3, def.House + 2),
+					CFrame.new(c + p + Vector3.new(0, open and 0.6 or 0.55, 0)), open and Color3.fromRGB(150, 205, 120) or Color3.fromRGB(200, 200, 220), open and 0 or 0.7)
+				if not open and k == 1 then
+					local price = City.districtPrice(profile)
+					local mark = block(static, "LockedLabel" .. d, Vector3.new(1, 1, 1), CFrame.new(c + (def.Center or p) + Vector3.new(0, 2, 0)), Color3.new(1, 1, 1), 1)
+					label(mark, def.Label .. " · " .. tostring(price) .. " coquillages", Vector3.new(0, 3, 0), Color3.fromRGB(200, 230, 255))
+				end
 			end
 		end
 	end
@@ -208,7 +204,7 @@ function City.render(session)
 			block(static, "House" .. i, Vector3.new(s.house, s.house * 0.6, s.house), CFrame.new(p + Vector3.new(0, s.house * 0.3 + 0.4, 0)), Color3.fromRGB(235, 200, 150))
 			block(static, "Roof" .. i, Vector3.new(s.house + 1, 1, s.house + 1), CFrame.new(p + Vector3.new(0, s.house * 0.6 + 0.9, 0)), Color3.fromRGB(190, 70, 60))
 		else
-			block(static, "Free" .. i, Vector3.new(s.house - 1, 0.2, s.house - 1), CFrame.new(p + Vector3.new(0, 0.5, 0)), Color3.fromRGB(245, 245, 245), 0.4)
+			block(static, "Free" .. i, Vector3.new(s.house - 1, 0.2, s.house - 1), CFrame.new(p + Vector3.new(0, 0.9, 0)), Color3.fromRGB(245, 245, 245), 0.4)
 		end
 	end
 
@@ -233,15 +229,13 @@ function City.render(session)
 	end
 
 	-- P4 : batiments de la civilisation construits, sur un anneau a l'interieur du terrarium (nom et niveau affiches)
-	local ring = { 15, 60, 120, 165, 180, 345 }
 	local k = 0
 	for _, bid in ipairs(CC.BuildingOrder) do
 		local def = CC.Buildings[bid]
 		if not def.Legacy then
 			k += 1
 			local lvl = profile.Civ and profile.Civ.Levels and profile.Civ.Levels[bid] or 0
-			local angle = math.rad(ring[k] or 0)
-			local p = c + Vector3.new(math.cos(angle) * 46, 0, math.sin(angle) * 46)
+			local p = c + (Catalog.CivSpots[k] or Vector3.new(0, 0, 0)) -- dalles economiques du terrarium
 			if lvl > 0 then
 				local h = 3 + lvl
 				local body = block(static, "Civ_" .. bid, Vector3.new(6, h, 6), CFrame.new(p + Vector3.new(0, h / 2 + 0.4, 0)), Color3.fromRGB(120, 170, 220))

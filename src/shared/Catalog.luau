@@ -70,6 +70,31 @@ Catalog.DecorSpots = {
 	Vector3.new(14, 0, -41), Vector3.new(-14, 0, -41), Vector3.new(41, 0, 0), Vector3.new(-41, 0, -16), Vector3.new(41, 0, -18),
 }
 
+-- P5.3 : emplacements, batiments et decors places selon le modele Blender du terrarium (TerrariumData).
+-- Meme nombre de places par quartier (4, 6, 6, 6, 8 = 30) et meme ordre : les sauvegardes (index de place) restent valides.
+do
+	local TD = require(script.Parent:WaitForChild("TerrariumData")).Layout
+	local function v3(t) return Vector3.new(t[1], t[2], t[3]) end
+	local function list(src)
+		local out = {}
+		for _, t in ipairs(src) do table.insert(out, v3(t)) end
+		return out
+	end
+	for d, def in ipairs(Catalog.Districts) do
+		if TD.Slots[d] then
+			def.Slots, def.House = list(TD.Slots[d]), TD.House[d] or def.House
+			local sum = Vector3.zero
+			for _, p in ipairs(def.Slots) do sum += p end
+			def.Center = sum / #def.Slots
+		end
+	end
+	for _, b in ipairs(Catalog.Buildings) do
+		if TD.Buildings[b.Id] then b.Offset = v3(TD.Buildings[b.Id]) end
+	end
+	Catalog.DecorSpots = list(TD.DecorSpots)
+	Catalog.CivSpots = list(TD.CivSpots)
+end
+
 Catalog.Economy = {
 	CaptureCoins = 3, -- coquillages par prise, multiplies par la rarete et la mutation
 	ReleaseCoins = 2, -- relacher un habitant de la reserve rapporte 2 x son multiplicateur

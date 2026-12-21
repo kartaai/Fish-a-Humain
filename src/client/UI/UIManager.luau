@@ -482,7 +482,6 @@ function M.start()
 		end)
 		plotCells[i] = cell
 	end
-	C.text(sea, { Text = "Commune sous-marine", TextSize = 13, TextColor3 = Color3.fromRGB(200, 236, 255), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = toMap(Vector3.new(-335, 0, 205)), Size = UDim2.fromOffset(170, 18), ZIndex = 4 })
 	local meDot = new("Frame", { Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = T.Orange, ZIndex = 6 }, sea)
 	C.corner(meDot)
 	C.stroke(meDot, T.White, 2)
@@ -512,7 +511,7 @@ function M.start()
 		if sel == "City" then
 			I.apply(infoIcon, "MaVille")
 			infoTitle.Text = "Ma ville"
-			infoText.Text = "Ton terrarium dans la commune sous-marine." .. (myPlot and "" or "\nAucune parcelle libre sur ce serveur.")
+			infoText.Text = "Ton terrarium sur le fond de l'océan." .. (myPlot and "" or "\nAucune parcelle libre sur ce serveur.")
 			destHolder.Visible, travelHolder.Visible = myPlot ~= nil, myPlot ~= nil
 			C.setStyle(travelHolder, "turq")
 		elseif sel then
@@ -775,7 +774,7 @@ function M.start()
 			local ri = regionInfo(nearest)
 			place = (ri and ri.Discovered) and Biomes.Regions[nearest].Label or "Région inconnue"
 		elseif pos.Y < O.Floor + 60 and plotPos() and (plotPos() - pos).Magnitude < 700 then
-			place = "Commune sous-marine"
+			place = "Ville sous-marine"
 		else
 			place = "Océan"
 		end

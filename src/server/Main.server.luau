@@ -20,6 +20,7 @@ local Exploration = require(services:WaitForChild("Exploration"))
 local FishModel = require(services:WaitForChild("FishModel"))
 local Ambiance = require(services:WaitForChild("Ambiance"))
 local StartIsland = require(services:WaitForChild("StartIsland"))
+local Terrarium = require(services:WaitForChild("Terrarium"))
 local PathfindingService = game:GetService("PathfindingService")
 local Biomes = require(shared:WaitForChild("Biomes"))
 local B, Z, E = Config.Beach, Config.Zone, Catalog.Economy
@@ -200,29 +201,23 @@ for _, id in ipairs(Biomes.Order) do
 	task.wait()
 end
 
--- ===== Commune sous-marine : 12 terrariums permanents =====
+-- ===== P5.3 : 12 terrariums disperses sur le fond (modele Blender, voir Services/Terrarium) =====
 local plotsFolder = Instance.new("Folder")
 plotsFolder.Name = "Plots"
 plotsFolder.Parent = world
 local plotSigns = {}
 for i, c in ipairs(Config.Plots) do
 	local R = Config.TerrariumRadius
-	local base = block("TerrariumBase" .. i, Vector3.new(2, R * 2 + 6, R * 2 + 6), c + Vector3.new(0, -0.8, 0), Color3.fromRGB(95, 125, 135), 0, true, plotsFolder, Enum.PartType.Cylinder)
-	base.CFrame = CFrame.new(c + Vector3.new(0, -0.8, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	-- Verre : bloque les poissons, laisse voir la ville ; l'interieur est vide d'eau (air), comme un aquarium inverse
-	local glass = block("Terrarium" .. i, Vector3.new(R * 2, R * 2, R * 2), c + Vector3.new(0, 4, 0), Color3.fromRGB(190, 235, 255), 0.85, true, plotsFolder, Enum.PartType.Ball)
-	glass.CastShadow = false
-	terrain:FillBall(c + Vector3.new(0, 4, 0), R - 1, Enum.Material.Air)
+	Terrarium.build(plotsFolder, i, c)
+	Terrarium.terrain(terrain, c)
 	local top = block("PlotSign" .. i, Vector3.new(1, 1, 1), c + Vector3.new(0, R + 12, 0), Color3.new(1, 1, 1), 1, false, plotsFolder)
 	plotSigns[i] = sign(top, ("Parcelle %d · libre"):format(i), Vector3.new(0, 0, 0), Color3.fromRGB(200, 230, 255))
-	if i % 4 == 0 then task.wait() end
+	task.wait()
 end
-sign(block("CommuneSign", Vector3.new(1, 1, 1), Vector3.new(-335, O.Floor + 90, 0), Color3.new(1, 1, 1), 1, false, plotsFolder),
-	"Commune sous-marine · 12 parcelles", Vector3.new(0, 0, 0), Color3.fromRGB(150, 230, 255), UDim2.fromOffset(340, 50))
 -- Ambiance sous-marine (eclairage, terrariums habilles, allees, recifs) : decor seul, sans effet sur le jeu
 task.spawn(function()
 	local glasses = {}
-	for i in ipairs(Config.Plots) do glasses[i] = plotsFolder:FindFirstChild("Terrarium" .. i) end
+	for i in ipairs(Config.Plots) do glasses[i] = plotsFolder:FindFirstChild("Terrarium" .. i, true) end
 	local ok, err = pcall(Ambiance.build, world, Config.Plots, Config.TerrariumRadius, glasses, O, Biomes.Regions)
 	if not ok then warn("[FAH] Ambiance : " .. tostring(err)) end
 end)
@@ -494,13 +489,23 @@ local function flyToCity(player, s, npc, id, slotIndex)
 	for _, d in ipairs(npc.model:GetDescendants()) do
 		if d:IsA("BasePart") then d.Anchored = true end
 	end
-	local from, to = npc.root.Position, target + Vector3.new(0, 4, 5)
-	for i = 1, 30 do
-		if s.gone or not npc.model.Parent then break end
-		local p = from:Lerp(to, i / 30) + Vector3.new(0, math.sin(i / 30 * math.pi) * 25, 0)
-		npc.model:PivotTo(CFrame.new(p))
-		bubble.Position = p
-		task.wait(0.05)
+	-- P5.3 : la bulle rejoint la ville par l'entree des bulles du terrarium (sas), puis sa place
+	local outside, door, inside = Terrarium.gate(s.plotPos)
+	local legs = {
+		{ npc.root.Position, outside, 30, 25 }, -- grand arc jusqu'au sas
+		{ outside, door, 6, 0 },
+		{ door, inside, 8, 0 },
+		{ inside, target + Vector3.new(0, 4, 5), 8, 3 },
+	}
+	for _, leg in ipairs(legs) do
+		local from, to, n, arc = leg[1], leg[2], leg[3], leg[4]
+		for i = 1, n do
+			if s.gone or not npc.model.Parent then break end
+			local p = from:Lerp(to, i / n) + Vector3.new(0, math.sin(i / n * math.pi) * arc, 0)
+			npc.model:PivotTo(CFrame.new(p))
+			bubble.Position = p
+			task.wait(0.05)
+		end
 	end
 	bubble:Destroy()
 	s.inFlight[npc] = nil

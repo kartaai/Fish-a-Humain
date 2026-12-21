@@ -10,14 +10,16 @@ return {
 	-- Surface et Floor sont des multiples de 4 (grille des voxels Terrain).
 	Ocean = { Surface = 8, Floor = -168, MinX = -700, MaxX = 540, MinZ = -580, MaxZ = 580 },
 	-- P5 : regions, points de peche et populations : voir Biomes.luau (catalogue commun).
-	-- Douze parcelles (terrariums) sur le fond, dans la commune sous-marine. La ville appartient au profil,
-	-- pas a la parcelle : un joueur recoit une parcelle libre a son arrivee, elle se libere a son depart.
+	-- P5.3 : douze parcelles (terrariums) dispersees sur le fond de l'ocean, loin des iles et des bords.
+	-- Y = fond (-168) + 2 : sol interieur du terrarium, socle visible au-dessus du fond. L'ordre (index 1 a 12) est
+	-- celui de l'attribution : un joueur recoit la premiere parcelle libre a son arrivee, elle se libere a son depart.
+	-- La ville appartient au profil, pas a la parcelle (rien de la parcelle n'est sauvegarde).
 	Plots = {
-		Vector3.new(-560, -168, -150), Vector3.new(-410, -168, -150), Vector3.new(-260, -168, -150), Vector3.new(-110, -168, -150),
-		Vector3.new(-560, -168, 0), Vector3.new(-410, -168, 0), Vector3.new(-260, -168, 0), Vector3.new(-110, -168, 0),
-		Vector3.new(-560, -168, 150), Vector3.new(-410, -168, 150), Vector3.new(-260, -168, 150), Vector3.new(-110, -168, 150),
+		Vector3.new(-560, -166, -420), Vector3.new(-330, -166, -440), Vector3.new(-100, -166, -430), Vector3.new(80, -166, -300),
+		Vector3.new(430, -166, -300), Vector3.new(-580, -166, -170), Vector3.new(-330, -166, -180), Vector3.new(-560, -166, 110),
+		Vector3.new(-300, -166, 140), Vector3.new(-560, -166, 420), Vector3.new(-60, -166, 400), Vector3.new(440, -166, 290),
 	},
-	TerrariumRadius = 52,
+	TerrariumRadius = 60, -- = TerrariumData.Radius (modele Blender)
 	SwimSpeed = 30,
 	JobOrder = { "Farmer", "Cook", "Architect", "Worker", "Optician", "Scientist" },
 	Jobs = {
