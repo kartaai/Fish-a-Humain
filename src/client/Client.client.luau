@@ -153,3 +153,5 @@ end)
 
 -- Camera : camera Roblox standard qui suit le poisson (souris, glissement tactile, stick droit de manette)
 camera.CameraType = Enum.CameraType.Custom
+
+task.spawn(function() require(script.Parent:WaitForChild("OceanView")).start() end)
