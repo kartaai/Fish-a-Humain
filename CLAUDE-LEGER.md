@@ -1,0 +1,2 @@
+Projet Fish a Human! (Roblox, Luau). Réponds en français, très court. Code dans src/ (server, client, shared), générateurs Blender dans sources/. Lis ETAT.md pour l'état et la carte du code.
+Règles : conserve l'existant (modèles, textures, animations, fonctionnalités), optimise sans rien casser, un petit changement à la fois, aucune suppression sans contrôle, ne pousse rien sur Git ni Roblox sans consigne. Après modification : bash scripts/verifier.sh. Ne dis jamais « fini » sans l'avoir vérifié.
