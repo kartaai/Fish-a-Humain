@@ -92,5 +92,6 @@ local function load()
 end
 function O.start()
  task.spawn(load)
+ task.spawn(require(script.Parent.Shoals),O)
 end
 return O

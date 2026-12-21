@@ -1,7 +1,7 @@
 local cfg=require(script.Parent.Config)
 local B=require(script.Parent.Biomes)
 local V=Vector3.new
-local A={order={"Start","Ice","Jungle","Metropolis"},sites={},animals={},routes={}}
+local A={order={"Start","Ice","Jungle","Metropolis"},sites={},animals={"Demoiselle","Papillon lagon","Sardine","Clown corail","Tortue verte","Raie manta","Méduse lune","Hippocampe","Crabe rouge","Poulpe","Requin gris","Dauphin","Baleine bleue","Phoque"},routes={}}
 function A.zone(p)
  local id,d="Start",math.huge
  for _,k in ipairs(A.order) do
