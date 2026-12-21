@@ -3,8 +3,8 @@ local V,C,R=Vector3.new,CFrame.new,CFrame.Angles
 local sin,cos=math.sin,math.cos
 -- espece : modele, numero dans le carnet (Atlas.animals), echelle, charniere d'aile, vitesse de battement
 local kinds={
- Gull={19,1.25,.34,6.5,"glide"},Penguin={20,1.5,.7,2.4,"walk"},Toucan={21,1.35,.34,9,"glide"},
- Parrot={22,1.3,.34,11,"glide"},Butterfly={23,1.15,.04,13,"flutter"},SkyDrone={24,1.5,0,40,"hover"},
+ Gull={20,1.25,.34,6.5,"glide"},Penguin={21,1.5,.7,2.4,"walk"},Toucan={22,1.35,.34,9,"glide"},
+ Parrot={23,1.3,.34,11,"glide"},Butterfly={24,1.15,.04,13,"flutter"},SkyDrone={25,1.5,0,40,"hover"},
 }
 local flocks={
  Start={{"Gull",7},{"Butterfly",5}},Ice={{"Penguin",9},{"Gull",4}},

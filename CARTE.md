@@ -15,3 +15,8 @@
 | Interface | src/client/UI/* ; sas des terrariums : UIManager.luau et ObserveCam.luau |
 | LOD des maisons | src/client/CityLOD.client.luau |
 Les fichiers *Data.luau et HouseModels.luau sont générés par sources/ : ne pas les éditer à la main.
+| Océan : lieux, courants, espèces | src/shared/Atlas.luau |
+| Océan : placement et niveaux de détail | src/client/OceanView.luau |
+| Biomes en surface | src/client/Coasts.luau, Skylife.luau |
+| Audio | src/client/Soundscape.luau, Theme.luau, SoundBank.luau |
+| Exploration (fiches, carnet, variantes) | src/client/UI/Explorer.luau, Arrival.luau, Sightings.luau |

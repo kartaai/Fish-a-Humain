@@ -103,7 +103,7 @@ return function(O)
  local lit
  -- la nuit, la metropole et les lampadaires deviennent lumineux (materiau partage, pas une lumiere par fenetre)
  local function shine(state)
-  for _,v in ipairs(state.town or {}) do v.Material=lit and Enum.Material.Neon or Enum.Material.SmoothPlastic end
+  for _,v in ipairs(state.town or {}) do v.Material=lit and Enum.Material.Neon or Enum.Material.SmoothPlastic v.Color=lit and Color3.fromRGB(150,154,176) or Color3.new(1,1,1) end
  end
  local function build(id,cf,state)
   local function add(key,x,y,z,s,yaw,kind)
@@ -111,7 +111,7 @@ return function(O)
    local obj=O.make(state.root,key,f,s,O.P.shadows)
    if key=="Holo" then obj.Material=Enum.Material.Neon obj.Transparency=.14 end
    local lamp=lamps[key]
-   if (id=="Metropolis" and not kind and not key:find("Coast") and not key:find("Ground")) or key=="QuayLamp" or key=="TikiTorch" then
+   if (id=="Metropolis" and (key:find("^Spire") or key=="Skywalk" or key=="RailBeam" or key=="HoloBoard" or key=="NeonTree" or key=="Kiosk")) or key=="QuayLamp" or key=="TikiTorch" then
     state.town=state.town or {} table.insert(state.town,obj)
    end
    if lamp then O.lamps[obj]=lamp end

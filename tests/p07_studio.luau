@@ -31,4 +31,16 @@ for i,k in ipairs(A.order) do
 end
 local v=Store.newProfile() v.Version=5 v.Fisher.Level=8
 v=Store.migrate(v) assert(E.canFish(v,"Jungle"))
-return {count=count,version=p.Version,legacy=true}
+-- 7.9 : carnet (position verifiee) et 24 variantes
+local wreck=A.sites[1]
+assert(not E.sight(p,"place",1,wreck.p+Vector3.new(600,0,0)),"trop loin")
+assert(E.sight(p,"place",1,wreck.p) and not E.sight(p,"place",1,wreck.p),"une seule fois")
+assert(E.sight(p,"animal",21,B.Regions.Ice.Center) and not E.sight(p,"animal",22,B.Regions.Ice.Center),"habitat")
+assert(not E.sight(p,"animal",99,wreck.p) and not E.sight(p,"place",.5,wreck.p) and not E.sight(p,"x",1,wreck.p))
+assert(#A.animals==25)
+local W=Store.newProfile() W.Version=6 W.Variants=nil
+for i,k in ipairs(A.order) do for _,id in ipairs(B.Regions[k].Species) do local f=H.makeFiche(H.rollTraits(id,k)) W.Humans[f.Id]=f end end
+W=Store.migrate(W)
+local n=0 for _ in pairs(W.Variants) do n+=1 end
+assert(n==24 and W.Version==7,"variantes "..n)
+return {variantes=n,count=count,version=p.Version,legacy=true}

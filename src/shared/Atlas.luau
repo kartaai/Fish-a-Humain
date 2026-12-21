@@ -97,11 +97,11 @@ for _,v in ipairs({
 -- Especes par region (numero = modele Swimmer ; l'index du carnet est numero + 1). Voyageurs : visibles partout.
 A.habitats={Start={0,1,2,3,4,7,8,11,6,9,10,17,17,18,15},Ice={2,13,6,2,13,11,16,16},Jungle={1,3,4,5,7,8,9,4,0,17,15,18},Metropolis={2,5,6,6,9,10,14,14,14}}
 A.roaming={[2]=true,[12]=true}
-A.sky={Start={19,23},Ice={20,19},Jungle={21,22,23},Metropolis={24,19}}
+A.sky={Start={20,24},Ice={21,20},Jungle={22,23,24},Metropolis={25,20}}
 function A.lives(index,p) -- l'espece numero index du carnet peut-elle etre vue depuis p ?
  local k=index-1
  local id,d=A.zone(p)
- if index>=19 then return A.sky[id]~=nil and table.find(A.sky[id],index)~=nil and d<330 end
+ if index>=20 then return A.sky[id]~=nil and table.find(A.sky[id],index)~=nil and d<330 end
  return A.roaming[k] or table.find(A.habitats[id],k)~=nil
 end
 return A

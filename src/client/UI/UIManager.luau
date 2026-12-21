@@ -703,7 +703,7 @@ function M.start()
 			v.stroke.Color = sel == "site" .. i and T.White or known and T.Orange or T.CardStroke
 			v.stroke.Thickness = sel == "site" .. i and 3 or 1.5
 		end
-		mapWin.info.Text = ("Lieux %d / %d   •   » courants   ◆ lieux   ● terrariums"):format(foundSites, #siteCells)
+		mapWin.info.Text = layout.portrait and ("%d / %d lieux"):format(foundSites, #siteCells) or ("Lieux %d / %d   •   » courants   ◆ lieux   ● terrariums"):format(foundSites, #siteCells)
 		local siteIndex = type(sel) == "string" and tonumber(sel:match("^site(%d+)$"))
 		if siteIndex then
 			local site = Atlas.sites[siteIndex]

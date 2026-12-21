@@ -72,6 +72,8 @@ end
 function P.load(t)
 	if loaded then return end
 	loaded=true
+	-- premiere visite sur mobile : densite, portee et effets s'ajustent seuls a la fluidite mesuree
+	if next(t)==nil and game:GetService("UserInputService").TouchEnabled then P.quality=5 end
 	for _,k in ipairs(keys) do if type(t[k])==type(P[k]) then P[k]=t[k] end end
 	P.effective=P.quality==5 and 2 or P.quality
 	apply()

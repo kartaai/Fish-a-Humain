@@ -1,6 +1,16 @@
 # Fish a Human! · État du projet · 2026-12-21
 
-Branche locale `codex/terrariums-vivants`. Place locale non publiée dans `C:\AI\FishAHuman_Place1.rbxl`.
+Branche `codex/ocean-p7`. Place locale non publiée dans `C:\AI\FishAHuman_Place1.rbxl`.
+
+## Phase 7 (branche `codex/ocean-p7`)
+- **7.1–7.4** Océan : 410 maillages Blender (`sources/ocean/*.py`, `bash sources/ocean/fab.sh <Nom>`), parterres regroupés, versions lointaines `_L`, 36 lieux remarquables et 9 courants dans `src/shared/Atlas.luau`. Placement : `OceanView.luau`. Lumière et nuit : `WaterLight.luau`. Courants et végétation : `Tides.luau`.
+- **7.5–7.7** Biomes : côtes sculptées, une boutique par métier, véhicules (`Coasts.luau`) ; oiseaux, manchots, drones (`Skylife.luau`) ; faune (`Shoals.luau`). Tout est calculé côté client.
+- **7.8** Niveaux 1/10/20/35, conditions, appâts, cannes, missions. Accès conservés pour les anciens joueurs.
+- **7.9** Carte, fiches, carnet (25 animaux, 36 lieux, position vérifiée par le serveur), 24 variantes avec maison 3D, arrivée animée (`UI/Explorer.luau`, `UI/Arrival.luau`). Profil v7 (`Variants`, `Explore.Animals`, `Explore.Places`).
+- **7.10** Mesuré dans Studio au réglage Équilibré : 60 images/s, environ 300 000 triangles et 480 à 600 appels de dessin. Mode adaptatif par défaut sur tactile.
+- **7.11** `SoundBank.luau` (sons Pro Sound Effects du Creator Store), `Theme.luau` (thème original joué note à note), `Soundscape.luau` (gestionnaire central). Réglages : 7 volumes et réduction des sons intenses.
+- Tests : `tests/p07_studio.luau` côté serveur. Attributs de test Studio : `workspace.FAHHour` (heure figée), `LocalPlayer.FAHOpen` (ex. `Exploration|Fiches|Ice`).
+- À vérifier : 12 vrais joueurs, téléphone réel, DataStore publié, écoute humaine du mixage. Écran 3D blanc vu deux fois dans Studio avec moins de 1,4 Go de RAM libre, cause non confirmée.
 
 ## Phase 6
 - Les six métiers partagent les pièces de `sources/humans/Humains.blend`. Le serveur conserve le prénom et le SkinId de chaque habitant. Les huit raretés et huit mutations de base donnent 384 cases dans le HumanDex. Les mutations régionales historiques sont conservées à part.

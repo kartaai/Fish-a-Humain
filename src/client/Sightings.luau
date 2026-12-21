@@ -25,7 +25,7 @@ return function(O)
 			if not score or d<score then best,score={kind=kind,id=id},d end
 		end
 		for a in pairs(O.swim) do if a.cf then test("animal",a.k+1,a.cf.Position,a.k==12 and 190 or a.k>=10 and 64 or 42) end end
-		for _,b in ipairs(O.birds or {}) do if b.o and b.cf then test("animal",({Gull=19,Penguin=20,Toucan=21,Parrot=22,Butterfly=23,SkyDrone=24})[b.kind],b.cf.Position,78) end end
+		for _,b in ipairs(O.birds or {}) do if b.o and b.cf then test("animal",({Gull=20,Penguin=21,Toucan=22,Parrot=23,Butterfly=24,SkyDrone=25})[b.kind],b.cf.Position,78) end end
 		for i,s in ipairs(A.sites) do test("place",i,s.p+Vector3.new(0,8,0),(s.r or 18)*s.s+26) end
 		if best then
 			wait[best.kind..best.id]=os.clock()+4

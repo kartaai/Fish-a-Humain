@@ -15,6 +15,32 @@ return function(O)
   return e
  end
  local dust=spray(mist)
+ -- filets de bulles qui suivent les courants autour du joueur : 6 emetteurs reutilises, jamais un par courant
+ local streams={}
+ for i=1,6 do
+  local at=Instance.new("Attachment") at.Name="Filet" at.Parent=workspace.Terrain
+  local e=spray(at) e.Texture="rbxasset://textures/particles/sparkles_main.dds" e.SpreadAngle=Vector2.one*7 e.Lifetime=NumberRange.new(1.4,2.6)
+  e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.1),NumberSequenceKeypoint.new(.3,.62),NumberSequenceKeypoint.new(1,0)}) e.EmissionDirection=Enum.NormalId.Front
+  streams[i]={at=at,e=e}
+ end
+ local turn=0
+ local function ribbon(eye)
+  turn=turn%#streams+1
+  local v=streams[turn]
+  local best,score
+  for _=1,7 do
+   local a=math.random()*6.283
+   local p=eye+V(math.cos(a)*math.random(12,58),math.random(-22,20),math.sin(a)*math.random(12,58))
+   local f=O.flow(p)
+   if f.Magnitude>2.2 and (not score or f.Magnitude>score) then best,score={p,f},f.Magnitude end
+  end
+  v.e.Enabled=best~=nil and P.particles and P.bubbles and not P.reduced
+  if best then
+   v.at.WorldCFrame=CFrame.lookAt(best[1],best[1]+best[2],math.abs(best[2].Unit.Y)>.95 and Vector3.xAxis or Vector3.yAxis)
+   v.e.Rate=math.min(16,3+score)*({.4,.7,1,1.2})[P.effective] v.e.Speed=NumberRange.new(score*1.3,score*2.1)
+  end
+ end
+ local nextRibbon=0
  local acc,speed,under,flow=0,0,false,Vector3.zero
  local foam
  game.RunService.Heartbeat:Connect(function(dt)
@@ -47,6 +73,7 @@ return function(O)
   end
   under=p.Y<6 speed=v.Magnitude
   O.grass=false
+  if t>nextRibbon then nextRibbon=t+.32 ribbon(eye) end
   for obj,b in pairs(O.beds) do
    local dist=(obj.Position-eye).Magnitude
    if dist>65+P.effective*26 then continue end

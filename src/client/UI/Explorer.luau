@@ -105,7 +105,7 @@ end
 -- ===== Carnet d'exploration =====
 local parts={[4]={"Fin4L","Fin4R"},[5]={"Fin5L","Fin5R"},[8]={"Fin8L","Fin8R"},[6]={"Arms6"},[9]={"Arms9"}}
 local offs={[14]=1.9,[15]=3.15,[16]=2.05,[17]=1.5,[18]=1.25}
-local sky={[19]="Gull",[20]="Penguin",[21]="Toucan",[22]="Parrot",[23]="Butterfly",[24]="SkyDrone"}
+local sky={[20]="Gull",[21]="Penguin",[22]="Toucan",[23]="Parrot",[24]="Butterfly",[25]="SkyDrone"}
 function X.animal(parent,index,size,pos,hidden)
 	return view(parent,{size=size,pos=pos,yaw=2.35,pitch=.2,zoom=1.02,silhouette=hidden},function(_,add)
 		if sky[index] then
@@ -150,7 +150,7 @@ function X.journal(p,ui)
 		if isA then
 			local t={}
 			for _,id in ipairs(A.order) do
-				if (i>=19 and table.find(A.sky[id],i)) or (i<19 and table.find(A.habitats[id],i-1)) then table.insert(t,B.Regions[id].Short) end
+				if (i>=20 and table.find(A.sky[id],i)) or (i<20 and table.find(A.habitats[id],i-1)) then table.insert(t,B.Regions[id].Short) end
 			end
 			where=A.roaming[i-1] and "Tout l’océan" or table.concat(t,", ")
 		else where=B.Regions[v.region].Short end
