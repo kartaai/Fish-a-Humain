@@ -1,166 +1,84 @@
--- Fish a Human! P1 · client : camera, visee, appats, bouton Tirer, jauge de tension.
+-- Fish a Human! · client de peche : camera Roblox, orientation vers les humains, visee et lancer sur les regions,
+-- traction au clavier (Espace) et abandon (X). L'interface (boutons TIRER, Abandonner, jauges) vit dans UI/UIManager.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local Config = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Config"))
+local Biomes = require(ReplicatedStorage:WaitForChild("FishAHuman"):WaitForChild("Biomes"))
 local remotes = ReplicatedStorage:WaitForChild("FAHRemotes")
-local CastRemote, HoldRemote, BaitRemote = remotes:WaitForChild("Cast"), remotes:WaitForChild("Hold"), remotes:WaitForChild("Bait")
-local StateRemote, MsgRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Msg")
-local AbandonRemote = remotes:WaitForChild("Abandon")
+local CastRemote, HoldRemote = remotes:WaitForChild("Cast"), remotes:WaitForChild("Hold")
+local StateRemote, AbandonRemote = remotes:WaitForChild("State"), remotes:WaitForChild("Abandon")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
-local sand = workspace:WaitForChild("FAH_World"):WaitForChild("Sand")
+local regionsFolder = workspace:WaitForChild("FAH_World"):WaitForChild("Regions")
 
-local function make(class, props, parent)
-	local o = Instance.new(class)
-	for k, v in pairs(props) do o[k] = v end
-	o.Parent = parent
-	return o
-end
-local gui = make("ScreenGui", { Name = "FAHGui", ResetOnSpawn = false, IgnoreGuiInset = true }, player:WaitForChild("PlayerGui"))
-local msgLabel = make("TextLabel", {
-	Size = UDim2.new(0.9, 0, 0, 54), Position = UDim2.fromScale(0.05, 0.03), BackgroundColor3 = Color3.fromRGB(20, 60, 90),
-	BackgroundTransparency = 0.25, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "",
-}, gui)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, msgLabel)
-local msgToken = 0
-MsgRemote.OnClientEvent:Connect(function(text)
-	msgToken += 1
-	local t = msgToken
-	msgLabel.Text = text
-	msgLabel.Visible = true
-	task.delay(7, function() if t == msgToken then msgLabel.Visible = false end end)
-end)
-
--- Appats
-local baitButtons = {}
-local function select(name)
-	BaitRemote:FireServer(name)
-	for n, b in pairs(baitButtons) do b.BackgroundColor3 = n == name and Color3.fromRGB(255, 200, 40) or Color3.fromRGB(240, 240, 240) end
-end
-local i = 0
-for name, def in pairs(Config.Baits) do
-	local b = make("TextButton", {
-		Size = UDim2.fromOffset(150, 56), Position = UDim2.new(0, 14, 1, -70 - i * 64), Text = def.Label, TextScaled = true,
-		Font = Enum.Font.FredokaOne, TextColor3 = Color3.fromRGB(40, 40, 40),
-	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 12) }, b)
-	b.Activated:Connect(function() select(name) end)
-	baitButtons[name] = b
-	i += 1
-end
-select("Pizza")
-
--- Tirer
-local pull = make("TextButton", {
-	Size = UDim2.fromOffset(130, 130), Position = UDim2.new(1, -150, 1, -150), Text = "TIRER", TextScaled = true,
-	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(255, 130, 30), TextColor3 = Color3.new(1, 1, 1),
-}, gui)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, pull)
+local fighting = false -- phase de tension : Espace tire au lieu de faire monter le poisson
 local function hold(v) HoldRemote:FireServer(v) end
 
--- Lacher (abandon de la ligne), visible seulement pendant une tentative
-local letGo = make("TextButton", {
-	Size = UDim2.fromOffset(110, 46), Position = UDim2.new(1, -140, 1, -210), Text = "LACHER", TextScaled = true, Visible = false,
-	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(90, 110, 130), TextColor3 = Color3.new(1, 1, 1),
-}, gui)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, letGo)
-letGo.Activated:Connect(function() AbandonRemote:FireServer() end)
+-- Orientation de la camera vers une cible (arrivee a un point de peche, voyage rapide)
+local function faceTo(target)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or player:GetAttribute("FAHObserve") then return end
+	local flat = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
+	if flat.Magnitude < 1 then return end
+	local eye = root.Position - flat.Unit * 16 + Vector3.new(0, 7, 0)
+	camera.CFrame = CFrame.lookAt(eye, target)
+end
 
--- Etat de la cloche et de la reserve
-local domeLabel = make("TextLabel", {
-	Size = UDim2.fromOffset(330, 34), Position = UDim2.new(0, 14, 0, 70), BackgroundColor3 = Color3.fromRGB(20, 60, 90),
-	BackgroundTransparency = 0.35, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, Font = Enum.Font.FredokaOne, Text = "Cloche : ...",
-}, gui)
-make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeLabel)
-local domeZ, domeX
-local viewDome = false
-local domeButton = make("TextButton", {
-	Size = UDim2.fromOffset(150, 40), Position = UDim2.new(0, 14, 0, 112), Text = "VOIR MA CLOCHE", TextScaled = true,
-	Font = Enum.Font.FredokaOne, BackgroundColor3 = Color3.fromRGB(120, 200, 230), TextColor3 = Color3.fromRGB(20, 40, 60),
-}, gui)
-make("UICorner", { CornerRadius = UDim.new(0, 10) }, domeButton)
-domeButton.Activated:Connect(function()
-	viewDome = not viewDome and domeZ ~= nil
-	domeButton.Text = viewDome and "VOIR LA PLAGE" or "VOIR MA CLOCHE"
+-- Arrivee a la nage sur un point de peche : regarder les humains
+local lastSpot
+RunService.Heartbeat:Connect(function()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local regionId, spotIndex = Biomes.spotAt(root.Position)
+	if regionId then
+		local key = regionId .. spotIndex
+		if key ~= lastSpot then faceTo(Biomes.walkCenter(regionId)) end
+		lastSpot = key
+	else
+		lastSpot = nil
+	end
 end)
-pull.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then hold(true) end
-end)
-pull.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then hold(false) end
-end)
+
+-- Lancer : un toucher ou clic bref (un glissement fait tourner la camera et ne lance rien)
+local pressAt, pressPos
 UserInputService.InputBegan:Connect(function(input, processed)
-	if input.KeyCode == Enum.KeyCode.Space then hold(true) return end
+	if input.KeyCode == Enum.KeyCode.Space and fighting then hold(true) return end
 	if input.KeyCode == Enum.KeyCode.X and not processed then AbandonRemote:FireServer() return end
 	if processed then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		local pos = input.Position
-		local ray = camera:ViewportPointToRay(pos.X, pos.Y)
-		local params = RaycastParams.new()
-		params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { sand }
-		local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
-		if hit then
-			-- Toucher le rebord ou le bout du sable vise le point de plage le plus proche (evite un « Hors zone » injuste)
-			local B = Config.Beach
-			local p = hit.Position
-			CastRemote:FireServer(Vector3.new(math.clamp(p.X, B.MinX + 0.5, B.MaxX - 0.5), B.Top, math.clamp(p.Z, -B.HalfZ + 0.5, B.HalfZ - 0.5)))
-		end
+		pressAt, pressPos = os.clock(), Vector2.new(input.Position.X, input.Position.Y)
 	end
 end)
+local function tryCast(input)
+	if player:GetAttribute("FAHObserve") then return end -- observation de la ville : pas de lancer
+	local pos = input.Position
+	local ray = camera:ViewportPointToRay(pos.X, pos.Y)
+	local params = RaycastParams.new()
+	params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { regionsFolder }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	local regionId = hit and hit.Instance.Parent and Biomes.Regions[hit.Instance.Parent.Name] and hit.Instance.Parent.Name
+	if regionId then
+		-- Toucher le relief ou le rebord vise le point le plus proche de la bande habitee (le serveur revalide)
+		CastRemote:FireServer(Biomes.clampToWalk(regionId, hit.Position))
+	end
+end
 UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.Space then hold(false) end
+	if input.KeyCode == Enum.KeyCode.Space then hold(false) return end
+	if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and pressAt then
+		local tap = os.clock() - pressAt < 0.45 and (Vector2.new(input.Position.X, input.Position.Y) - pressPos).Magnitude < 14
+		pressAt = nil
+		if tap then tryCast(input) end
+	end
 end)
 
--- Jauge
-local bar = make("Frame", { Size = UDim2.fromOffset(360, 30), Position = UDim2.new(0.5, -180, 1, -120), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Visible = false }, gui)
-make("UICorner", { CornerRadius = UDim.new(0, 8) }, bar)
-make("Frame", { Size = UDim2.fromScale(Config.Zone.Max - Config.Zone.Min, 1), Position = UDim2.fromScale(Config.Zone.Min, 0), BackgroundColor3 = Color3.fromRGB(80, 220, 110), BorderSizePixel = 0 }, bar)
-make("Frame", { Size = UDim2.fromScale(0.1, 1), Position = UDim2.fromScale(0.9, 0), BackgroundColor3 = Color3.fromRGB(230, 70, 70), BorderSizePixel = 0 }, bar)
-local cursor = make("Frame", { Size = UDim2.new(0, 6, 1.4, 0), AnchorPoint = Vector2.new(0.5, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, bar)
-local progBack = make("Frame", { Size = UDim2.fromOffset(360, 12), Position = UDim2.new(0.5, -180, 1, -80), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Visible = false }, gui)
-local progFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 210, 50), BorderSizePixel = 0 }, progBack)
 StateRemote.OnClientEvent:Connect(function(s)
-	if s.phase == "hud" then
-		domeZ, domeX = s.domeZ, s.domeX
-		if not domeZ and viewDome then
-			viewDome = false
-			domeButton.Text = "VOIR MA CLOCHE"
-		end
-		if not s.hasDome then
-			domeLabel.Text = "Pas de cloche libre · Reserve : " .. s.stash
-		else
-			domeLabel.Text = ("Cloche : %d/%d places · Reserve : %d"):format(s.used, s.total, s.stash)
-		end
-		return
-	end
-	letGo.Visible = s.phase == "approach" or s.phase == "tension"
-	local on = s.phase == "tension"
-	bar.Visible, progBack.Visible = on, on
-	if on then
-		cursor.Position = UDim2.fromScale(s.tension, 0)
-		progFill.Size = UDim2.fromScale(math.clamp(s.progress, 0, 1), 1)
-		cursor.BackgroundColor3 = s.warn and Color3.fromRGB(255, 80, 80) or Color3.new(1, 1, 1)
+	if s.phase == "face" then
+		faceTo(s.target)
+	elseif s.phase ~= "profile" and s.phase ~= "coins" and s.phase ~= "region" then
+		fighting = s.phase == "tension"
 	end
 end)
 
--- Camera : vue depuis l'eau vers la plage
-RunService:BindToRenderStep("FAHCamera", Enum.RenderPriority.Camera.Value + 1, function()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local pos = root and root.Position or Vector3.new(-22, 10, 0)
-	local vp = camera.ViewportSize
-	local portrait = vp.Y > vp.X
-	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = portrait and 95 or 70
-	if viewDome and domeZ then
-		-- Vue de sa cloche, depuis le large et au-dessus
-		local c = Vector3.new(domeX, 4, domeZ)
-		camera.CFrame = CFrame.lookAt(c + Vector3.new(-30, 34, 0), c)
-		return
-	end
-	-- Au-dessus de l'eau, toujours derriere le poisson (suit X et Z) : poisson, rebord, plage et cloche sur le cote
-	local zc = domeZ and (pos.Z + (domeZ - pos.Z) * 0.35) or pos.Z
-	local camX = math.min(-62, pos.X - 40)
-	camera.CFrame = CFrame.lookAt(Vector3.new(camX, 34, zc), Vector3.new(camX + 74, 4, zc))
-end)
+-- Camera : camera Roblox standard qui suit le poisson (souris, glissement tactile, stick droit de manette)
+camera.CameraType = Enum.CameraType.Custom
