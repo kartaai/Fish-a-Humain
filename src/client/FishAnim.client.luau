@@ -12,6 +12,7 @@ local StateRemote, MsgRemote = remotes:WaitForChild("State"), remotes:WaitForChi
 local player = Players.LocalPlayer
 
 local rigs = setmetatable({}, { __mode = "k" }) -- [modele] = rig prepare
+local FAR_FISH = 220 -- au-dela, les os d'un autre poisson ne sont plus animes (invisible a cette distance)
 
 local function find(model, name)
 	for _, d in ipairs(model:GetDescendants()) do
@@ -145,10 +146,13 @@ RunService.RenderStepped:Connect(function(dt)
 	if localState == "cast" and now - stateStart > 0.7 then setState("idle") end
 	if localState == "joy" and now - stateStart > 1.2 then setState("idle") end
 	local alpha = math.min(1, dt * 12)
+	local camPos = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
 	for _, pl in ipairs(Players:GetPlayers()) do
 		local char = pl.Character
 		local model = char and char:FindFirstChild("FishModel")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
+		-- poissons des autres joueurs trop loin pour etre vus en detail : pas d'animation des os
+		if model and root and pl ~= player and camPos and (root.Position - camPos).Magnitude > FAR_FISH then model = nil end
 		if model and root then
 			local rig = rigs[model]
 			if rig == nil then

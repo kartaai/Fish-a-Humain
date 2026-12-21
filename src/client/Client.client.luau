@@ -11,6 +11,8 @@ local StateRemote, AbandonRemote = remotes:WaitForChild("State"), remotes:WaitFo
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local regionsFolder = workspace:WaitForChild("FAH_World"):WaitForChild("Regions")
+local castParams = RaycastParams.new() -- cree une fois, reutilise a chaque lancer
+castParams.FilterType, castParams.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { regionsFolder }
 
 local fighting = false -- phase de tension : Espace tire au lieu de faire monter le poisson
 local function hold(v) HoldRemote:FireServer(v) end
@@ -27,7 +29,12 @@ end
 
 -- Arrivee a la nage sur un point de peche : regarder les humains
 local lastSpot
-RunService.Heartbeat:Connect(function()
+local spotAcc = 0
+RunService.Heartbeat:Connect(function(dt)
+	-- 10 verifications par seconde suffisent (parcours des points de peche de toutes les regions)
+	spotAcc += dt
+	if spotAcc < 0.1 then return end
+	spotAcc = 0
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	local regionId, spotIndex = Biomes.spotAt(root.Position)
@@ -54,9 +61,7 @@ local function tryCast(input)
 	if player:GetAttribute("FAHObserve") then return end -- observation de la ville : pas de lancer
 	local pos = input.Position
 	local ray = camera:ViewportPointToRay(pos.X, pos.Y)
-	local params = RaycastParams.new()
-	params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { regionsFolder }
-	local hit = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 1000, castParams)
 	local regionId = hit and hit.Instance.Parent and Biomes.Regions[hit.Instance.Parent.Name] and hit.Instance.Parent.Name
 	if regionId then
 		-- Toucher le relief ou le rebord vise le point le plus proche de la bande habitee (le serveur revalide)

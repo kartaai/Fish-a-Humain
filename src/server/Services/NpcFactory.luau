@@ -30,8 +30,17 @@ function NpcFactory.build(traits)
 	local root, humanoid, head = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid"), model:WaitForChild("Head")
 	humanoid.WalkSpeed = 8
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	-- Etats jamais utilises par un PNJ qui marche : moins de travail pour la machine a etats du Humanoid
+	for _, state in ipairs({ Enum.HumanoidStateType.Climbing, Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll,
+		Enum.HumanoidStateType.Seated, Enum.HumanoidStateType.Flying }) do
+		humanoid:SetStateEnabled(state, false)
+	end
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") then p.CanTouch = false end -- aucun Touched dans le jeu
+	end
 	local hat = Instance.new("Part")
 	hat.Name, hat.Size, hat.Color, hat.CanCollide, hat.Massless = "Hat", Vector3.new(2.4, 0.5, 2.4), def.Hat, false, true
+	hat.CanTouch, hat.CanQuery = false, false
 	hat.CFrame = head.CFrame * CFrame.new(0, 0.9, 0)
 	hat.Parent = model
 	local weld = Instance.new("WeldConstraint")

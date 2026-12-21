@@ -51,6 +51,8 @@ local function block(name, size, pos, color, transparency, collide, parent, shap
 	p.Transparency = transparency or 0
 	p.CanCollide = collide ~= false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.CanTouch = false -- aucun Touched dans le jeu : evite le calcul des contacts
+	if p.Transparency >= 1 then p.CanQuery, p.CastShadow = false, false end -- reperes invisibles : ni visee ni ombre
 	if shape then p.Shape = shape end
 	p.Parent = parent or world
 	return p
@@ -249,10 +251,18 @@ local function randomWalkPoint(regionId)
 end
 -- Trajet a pied par PathfindingService (batiments, muret, escaliers) ; s'interrompt si le PNJ est reserve par un appat
 local function computePath(npc, target)
-	local path = PathfindingService:CreatePath({ AgentRadius = 1.5, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 6 })
+	-- un objet Path par PNJ, reutilise a chaque trajet (un second seulement si un calcul est deja en cours)
+	local path = (not npc.pathBusy) and npc.path
+	local own = path ~= nil and path ~= false
+	if not path then
+		path = PathfindingService:CreatePath({ AgentRadius = 1.5, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 6 })
+		if not npc.path then npc.path, own = path, true end
+	end
+	if own then npc.pathBusy = true end
 	local ok = pcall(path.ComputeAsync, path, npc.root.Position, target)
-	if ok and path.Status == Enum.PathStatus.Success then return path:GetWaypoints() end
-	return nil
+	local wps = ok and path.Status == Enum.PathStatus.Success and path:GetWaypoints() or nil
+	if own then npc.pathBusy = false end
+	return wps
 end
 walkPath = function(npc, target)
 	local wps = computePath(npc, target)
@@ -1269,9 +1279,12 @@ task.spawn(function()
 				elseif os.clock() - (s.lastSprint or 0) > Biomes.Swim.RegenDelay then
 					s.stamina = math.min(st.Stamina, s.stamina + Biomes.Swim.Regen * dt)
 				end
-				hum.WalkSpeed = sprint and st.SprintSpeed or st.Speed
-				player:SetAttribute("Stamina", math.floor(s.stamina))
-				player:SetAttribute("StaminaMax", st.Stamina)
+				-- ecritures seulement si la valeur change (moins de replication)
+				local speed = sprint and st.SprintSpeed or st.Speed
+				if hum.WalkSpeed ~= speed then hum.WalkSpeed = speed end
+				local stam = math.floor(s.stamina)
+				if player:GetAttribute("Stamina") ~= stam then player:SetAttribute("Stamina", stam) end
+				if player:GetAttribute("StaminaMax") ~= st.Stamina then player:SetAttribute("StaminaMax", st.Stamina) end
 				if slow then
 					-- Decouverte physique des regions (une seule fois)
 					for _, id in ipairs(Biomes.Order) do
